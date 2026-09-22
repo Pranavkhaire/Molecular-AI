@@ -1,0 +1,1336 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MolSolv AI | Molecular Intelligence Lab</title>
+
+<!-- 3D molecular viewer -->
+<script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+
+<style>
+:root {
+  --bg: #080e1a;
+  --panel: #101827;
+  --panel2: #172338;
+  --border: #293952;
+  --text: #f1f5f9;
+  --muted: #9aabc4;
+  --cyan: #22d3ee;
+  --coral: #fb7185;
+  --purple: #a78bfa;
+  --green: #34d399;
+  --danger: #f87171;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at top left, #14223b 0%, transparent 45%),
+    var(--bg);
+  color: var(--text);
+  font-family: Inter, Segoe UI, Arial, sans-serif;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 17px 5%;
+  background: rgba(8,14,26,.94);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+}
+
+.logo {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.7px;
+}
+
+.logo span {
+  color: var(--cyan);
+}
+
+.status {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--green);
+  border: 1px solid #246b5a;
+  background: #103129;
+  padding: 8px 12px;
+  border-radius: 20px;
+}
+
+main {
+  width: min(1400px, 94%);
+  margin: 34px auto 70px;
+}
+
+.hero {
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-size: clamp(32px, 5vw, 54px);
+  line-height: 1.05;
+  margin: 13px 0;
+  letter-spacing: -1.8px;
+}
+
+h1 span {
+  color: var(--cyan);
+}
+
+.subtitle {
+  max-width: 720px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.panel {
+  background: rgba(16,24,39,.94);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 25px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-head h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.step {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.panel-body {
+  padding: 22px;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.two-col > section + section {
+  border-left: 1px solid var(--border);
+}
+
+label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+
+.input-row {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  background: #080f1d;
+  color: white;
+  border: 1px solid #34445e;
+  border-radius: 9px;
+  padding: 14px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px #22d3ee1b;
+}
+
+.primary {
+  background: var(--cyan);
+  color: #06111c;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 22px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: .2s;
+}
+
+.primary:hover {
+  background: #67e8f9;
+  transform: translateY(-1px);
+}
+
+.secondary {
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  padding: 9px 13px;
+  border-radius: 8px;
+}
+
+.secondary:hover {
+  border-color: var(--cyan);
+}
+
+.presets, .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.preset {
+  background: #1a2940;
+  border: 1px solid #30425e;
+  color: #cbd5e1;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.preset:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.viewer {
+  position: relative;
+  height: 390px;
+  min-height: 300px;
+  background: #e9eef5;
+  border: 1px solid #cad4e1;
+  border-radius: 12px;
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+.viewer.small {
+  height: 320px;
+}
+
+.viewer canvas {
+  outline: none;
+}
+
+.viewer-label {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  background: rgba(8,14,26,.88);
+  color: #dbeafe;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.result-number {
+  font-size: clamp(38px, 5vw, 55px);
+  font-weight: 850;
+  color: var(--cyan);
+  letter-spacing: -2px;
+  overflow-wrap: anywhere;
+}
+
+.unit {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.metric {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 15px;
+  min-width: 0;
+}
+
+.metric .name {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 9px;
+}
+
+.metric .value {
+  font-size: 22px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.metric .sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.explanation {
+  background: #102b2b;
+  border: 1px solid #1b5754;
+  border-left: 4px solid var(--green);
+  padding: 17px;
+  border-radius: 9px;
+  margin-top: 18px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.explanation strong {
+  display: block;
+  color: var(--green);
+  margin-bottom: 7px;
+}
+
+.notice {
+  padding: 14px;
+  background: #1b2235;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: #bac7db;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+.error {
+  display: none;
+  background: #351b29;
+  color: #fecdd3;
+  border: 1px solid #854056;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.error.show {
+  display: block;
+}
+
+.section-title {
+  margin: 42px 0 15px;
+}
+
+.section-title h2 {
+  font-size: 25px;
+  margin: 8px 0;
+}
+
+.section-title p {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.molecule-card {
+  padding: 20px;
+}
+
+.molecule-card h3 {
+  margin: 0 0 17px;
+}
+
+.a-color { color: var(--cyan); }
+.b-color { color: var(--purple); }
+
+.comparison-summary {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+}
+
+.summary-card {
+  background: #131f31;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 15px;
+}
+
+.summary-card .name {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.summary-card .value {
+  font-size: 20px;
+  font-weight: 800;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.bar-wrap {
+  margin-top: 20px;
+  padding: 18px;
+  background: #0b1423;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0,1fr) 65px;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  font-size: 12px;
+}
+
+.bar-track {
+  height: 12px;
+  background: #26344a;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 20px;
+  transition: width .5s ease;
+}
+
+.fill-a { background: var(--cyan); }
+.fill-b { background: var(--purple); }
+
+.combined-view {
+  padding: 22px;
+}
+
+footer {
+  text-align: center;
+  color: #70829d;
+  font-size: 11px;
+  padding: 20px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 850px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .two-col > section + section {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .viewer {
+    height: 320px;
+  }
+
+  .comparison-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  main { width: 94%; margin-top: 22px; }
+  .panel-body, .molecule-card, .combined-view { padding: 14px; }
+  .panel-head { padding: 15px; }
+  .input-row { flex-direction: column; }
+  .primary { padding: 13px; }
+  .metric-grid { grid-template-columns: 1fr; }
+  .viewer { height: 280px; min-height: 250px; }
+  .viewer.small { height: 270px; }
+}
+</style>
+</head>
+
+<body>
+<header>
+  <div class="logo">MolSolv <span>AI</span></div>
+  <div class="status" id="apiStatus">● CHECKING API</div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="eyebrow">Molecular Intelligence Lab</div>
+    <h1>Understand molecules.<br><span>Predict solubility.</span></h1>
+    <p class="subtitle">
+      Explore molecular structures in interactive 3D, estimate aqueous
+      solubility with your trained Graph Attention Network, and compare
+      two molecules side by side.
+    </p>
+  </div>
+
+  <!-- SINGLE MOLECULE -->
+  <div class="panel two-col">
+    <section>
+      <div class="panel-head">
+        <h2>01 / Molecule Input</h2>
+        <span class="step">SINGLE PREDICTION</span>
+      </div>
+
+      <div class="panel-body">
+        <label for="smilesA">Enter molecule SMILES</label>
+
+        <div class="input-row">
+          <input id="smilesA" value="CC(=O)O"
+                 placeholder="Example: CCO">
+          <button class="primary" id="predictBtn"
+                  onclick="predictSingle()">Predict →</button>
+        </div>
+
+        <div class="presets">
+          <button class="preset" onclick="setSingle('CCO')">Ethanol</button>
+          <button class="preset" onclick="setSingle('c1ccccc1')">Benzene</button>
+          <button class="preset" onclick="setSingle('CC(=O)O')">Acetic acid</button>
+          <button class="preset" onclick="setSingle('CCCC=C')">1-Pentene</button>
+          <button class="preset" onclick="setSingle('CC(=O)Oc1ccccc1C(=O)O')">Aspirin</button>
+        </div>
+
+        <div id="viewerA" class="viewer">
+          <div class="viewer-label">3D MOLECULAR STRUCTURE</div>
+        </div>
+
+        <div class="toolbar">
+          <button class="secondary" onclick="setStyleAll('stick')">Stick</button>
+          <button class="secondary" onclick="setStyleAll('sphere')">Space fill</button>
+          <button class="secondary" onclick="setStyleAll('ball')">Ball & stick</button>
+          <button class="secondary" onclick="resetAll()">Reset view</button>
+        </div>
+
+        <div id="singleError" class="error"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="panel-head">
+        <h2>02 / Prediction Results</h2>
+        <span class="step">GAT MODEL</span>
+      </div>
+
+      <div class="panel-body">
+        <label>Predicted aqueous solubility</label>
+        <div class="result-number" id="singleLogS">—</div>
+        <div class="unit">logS (mol/L)</div>
+
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="name">Estimated molar solubility</div>
+            <div class="value" id="singleMol">—</div>
+            <div class="sub">mol/L</div>
+          </div>
+          <div class="metric">
+            <div class="name">Input molecule</div>
+            <div class="value" id="singleSmiles">—</div>
+          </div>
+        </div>
+
+        <div class="explanation">
+          <strong>What does this mean?</strong>
+          <div id="singleMeaning">
+            Enter a molecule and click Predict to see the model's estimate.
+          </div>
+        </div>
+
+        <div class="notice" id="singleNote">
+          This is a model estimate, not a laboratory measurement.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MOLECULE COMPARISON -->
+  <div class="section-title">
+    <div class="eyebrow">Molecular Comparison</div>
+    <h2>Compare two molecules</h2>
+    <p>Predict both molecules, inspect their structures, and compare
+       the model outputs.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>03 / Comparison Lab</h2>
+      <span class="step">MOLECULE A VS B</span>
+    </div>
+
+    <div class="panel-body">
+      <div class="two-col">
+        <section class="molecule-card">
+          <h3 class="a-color">● Molecule A</h3>
+          <label for="smilesCompareA">SMILES A</label>
+          <input id="smilesCompareA" value="CCO">
+
+          <div class="presets">
+            <button class="preset" onclick="setCompare('A','CCO')">Ethanol</button>
+            <button class="preset" onclick="setCompare('A','c1ccccc1')">Benzene</button>
+            <button class="preset" onclick="setCompare('A','CC(=O)O')">Acetic acid</button>
+          </div>
+
+          <div id="viewerCompareA" class="viewer small">
+            <div class="viewer-label">MOLECULE A · CYAN</div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric">
+              <div class="name">Predicted logS</div>
+              <div class="value a-color" id="compareLogA">—</div>
+            </div>
+            <div class="metric">
+              <div class="name">Estimated mol/L</div>
+              <div class="value" id="compareMolA">—</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="molecule-card">
+          <h3 class="b-color">● Molecule B</h3>
+          <label for="smilesCompareB">SMILES B</label>
+          <input id="smilesCompareB" value="c1ccccc1">
+
+          <div class="presets">
+            <button class="preset" onclick="setCompare('B','CCCC=C')">1-Pentene</button>
+            <button class="preset" onclick="setCompare('B','CC(=O)O')">Acetic acid</button>
+            <button class="preset" onclick="setCompare('B','CC(=O)Oc1ccccc1C(=O)O')">Aspirin</button>
+          </div>
+
+          <div id="viewerCompareB" class="viewer small">
+            <div class="viewer-label">MOLECULE B · PURPLE</div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric">
+              <div class="name">Predicted logS</div>
+              <div class="value b-color" id="compareLogB">—</div>
+            </div>
+            <div class="metric">
+              <div class="name">Estimated mol/L</div>
+              <div class="value" id="compareMolB">—</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="toolbar">
+        <button class="primary" id="compareBtn" onclick="compareMolecules()">
+          Compare molecules →
+        </button>
+        <button class="secondary" onclick="setCompareStyle('stick')">Stick</button>
+        <button class="secondary" onclick="setCompareStyle('sphere')">Space fill</button>
+        <button class="secondary" onclick="setCompareStyle('ball')">Ball & stick</button>
+        <button class="secondary" onclick="resetCompare()">Reset views</button>
+      </div>
+
+      <div id="compareError" class="error"></div>
+
+      <div class="comparison-summary">
+        <div class="summary-card">
+          <div class="name">Difference in predicted logS</div>
+          <div class="value" id="deltaLog">—</div>
+        </div>
+        <div class="summary-card">
+          <div class="name">Higher predicted logS</div>
+          <div class="value" id="higherLog">—</div>
+        </div>
+        <div class="summary-card">
+          <div class="name">Ratio of estimated molar values</div>
+          <div class="value" id="ratioMol">—</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <strong>Predicted logS comparison</strong>
+        <div class="unit">Bars show relative values on a shared zero-centered scale.</div>
+
+        <div class="bar-row">
+          <span class="a-color">Molecule A</span>
+          <div class="bar-track"><div class="bar-fill fill-a" id="barA"></div></div>
+          <span id="barLabelA">—</span>
+        </div>
+
+        <div class="bar-row">
+          <span class="b-color">Molecule B</span>
+          <div class="bar-track"><div class="bar-fill fill-b" id="barB"></div></div>
+          <span id="barLabelB">—</span>
+        </div>
+      </div>
+
+      <div class="explanation">
+        <strong>Comparison interpretation</strong>
+        <div id="compareMeaning">
+          Enter two SMILES and click Compare molecules.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMBINED VIEW -->
+  <div class="section-title">
+    <div class="eyebrow">Shared 3D Scene</div>
+    <h2>Explore both molecules together</h2>
+    <p>View both generated conformations in one interactive scene.
+       Their positions are for visualization only.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>04 / Combined 3D Visualization</h2>
+      <span class="step">SHARED SCENE</span>
+    </div>
+
+    <div class="combined-view">
+      <div class="legend">
+        <span><i class="dot" style="background:var(--cyan)"></i>Molecule A</span>
+        <span><i class="dot" style="background:var(--purple)"></i>Molecule B</span>
+      </div>
+
+      <div id="viewerCombined" class="viewer" style="height:480px">
+        <div class="viewer-label">COMBINED MOLECULAR VIEW</div>
+      </div>
+
+      <div class="toolbar">
+        <button class="secondary" onclick="setCombinedStyle('stick')">Stick</button>
+        <button class="secondary" onclick="setCombinedStyle('sphere')">Space fill</button>
+        <button class="secondary" onclick="setCombinedStyle('ball')">Ball & stick</button>
+        <button class="secondary" onclick="resetCombined()">Reset view</button>
+      </div>
+
+      <div class="notice">
+        <strong>Scientific note:</strong> The combined view displays two
+        separate molecules in one scene. It does not chemically join them,
+        simulate a reaction, predict binding, or estimate mixture solubility.
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  MolSolv AI · GAT-based aqueous solubility estimation · Educational research prototype
+</footer>
+
+<script>
+"use strict";
+
+// --------------------------------------------------
+// CONFIGURATION
+// --------------------------------------------------
+
+const API_BASE = "http://127.0.0.1:8000";
+
+let viewerA = null;
+let viewerCompareA = null;
+let viewerCompareB = null;
+let viewerCombined = null;
+
+let singleModel = null;
+let modelCompareA = null;
+let modelCompareB = null;
+let combinedModelA = null;
+let combinedModelB = null;
+
+let currentSingleStyle = "ball";
+let currentCompareStyle = "ball";
+let currentCombinedStyle = "ball";
+
+let lastSingleSdf = null;
+let lastCompareSdfA = null;
+let lastCompareSdfB = null;
+
+let compareResultA = null;
+let compareResultB = null;
+
+// --------------------------------------------------
+// INITIALIZE VIEWERS
+// --------------------------------------------------
+
+function initViewers() {
+  if (typeof $3Dmol === "undefined") {
+    showError("singleError",
+      "3Dmol.js did not load. Check your internet connection.");
+    return;
+  }
+
+  viewerA = createViewer("viewerA");
+  viewerCompareA = createViewer("viewerCompareA");
+  viewerCompareB = createViewer("viewerCompareB");
+  viewerCombined = createViewer("viewerCombined");
+
+  window.addEventListener("resize", resizeViewers);
+}
+
+function createViewer(id) {
+  const element = document.getElementById(id);
+
+  return $3Dmol.createViewer(element, {
+    backgroundColor: "#e9eef5",
+    antialias: true
+  });
+}
+
+function resizeViewers() {
+  [viewerA, viewerCompareA, viewerCompareB, viewerCombined]
+    .filter(Boolean)
+    .forEach(v => {
+      try {
+        v.resize();
+        v.render();
+      } catch (_) {}
+    });
+}
+
+// --------------------------------------------------
+// API HELPERS
+// --------------------------------------------------
+
+async function postJSON(path, body) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+
+  const raw = await response.text();
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    throw new Error(
+      `Server did not return JSON (HTTP ${response.status}). ` +
+      raw.slice(0, 250)
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(data.detail || `Request failed (${response.status})`);
+  }
+
+  return data;
+}
+
+async function getStructure(smiles) {
+  return postJSON("/api/structure", { smiles });
+}
+
+async function getPrediction(smiles) {
+  return postJSON("/api/predict", { smiles });
+}
+
+function validateSdf(data) {
+  if (!data || typeof data.sdf !== "string" ||
+      !data.sdf.includes("M  END")) {
+    throw new Error("The structure endpoint returned invalid SDF data.");
+  }
+  return data.sdf;
+}
+
+// --------------------------------------------------
+// ERROR / FORMATTING HELPERS
+// --------------------------------------------------
+
+function showError(id, message) {
+  const el = document.getElementById(id);
+  el.textContent = message;
+  el.classList.add("show");
+}
+
+function clearError(id) {
+  const el = document.getElementById(id);
+  el.textContent = "";
+  el.classList.remove("show");
+}
+
+function fmt(value, digits = 4) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return n.toFixed(digits);
+}
+
+function fmtScientific(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (n === 0) return "0";
+  if (Math.abs(n) >= 0.001 && Math.abs(n) < 10000) {
+    return n.toPrecision(4);
+  }
+  return n.toExponential(3);
+}
+
+function setLoading(buttonId, loading, text) {
+  const button = document.getElementById(buttonId);
+  button.disabled = loading;
+  if (loading) {
+    button.dataset.oldText = button.textContent;
+    button.textContent = text || "Working...";
+  } else {
+    button.textContent = button.dataset.oldText || text || "Submit";
+  }
+}
+
+function readSmiles(id) {
+  const value = document.getElementById(id).value.trim();
+  if (!value) throw new Error("Please enter a SMILES string.");
+  return value;
+}
+
+// --------------------------------------------------
+// 3D RENDERING
+// --------------------------------------------------
+
+function colorForStyle(style, color) {
+  if (style === "stick") {
+    return { stick: { radius: 0.18, colorscheme: "Jmol" } };
+  }
+
+  if (style === "sphere") {
+    return { sphere: { scale: 0.32, colorscheme: "Jmol" } };
+  }
+
+  return {
+    stick: { radius: 0.15, colorscheme: "Jmol" },
+    sphere: { scale: 0.25, colorscheme: "Jmol" }
+  };
+}
+
+function renderSdf(viewer, sdf, style, tint) {
+  if (!viewer) throw new Error("3D viewer is not initialized.");
+
+  viewer.clear();
+  const model = viewer.addModel(sdf, "sdf");
+
+  // Keep atom colors chemically meaningful.
+  // The cyan/purple tint is used as a subtle model outline color.
+  model.setStyle({}, colorForStyle(style, tint));
+
+  viewer.zoomTo();
+  viewer.zoom(1.15);
+  viewer.render();
+
+  return model;
+}
+
+function styleExisting(viewer, style) {
+  if (!viewer) return;
+
+  const models = viewer.getModels();
+  if (!models.length) return;
+
+  viewer.setStyle({}, colorForStyle(style));
+  viewer.render();
+}
+
+function resetViewer(viewer) {
+  if (!viewer) return;
+  viewer.zoomTo();
+  viewer.zoom(1.15);
+  viewer.render();
+}
+
+function setStyleAll(style) {
+  currentSingleStyle = style;
+  styleExisting(viewerA, style);
+}
+
+function setCompareStyle(style) {
+  currentCompareStyle = style;
+  styleExisting(viewerCompareA, style);
+  styleExisting(viewerCompareB, style);
+}
+
+function setCombinedStyle(style) {
+  currentCombinedStyle = style;
+  styleExisting(viewerCombined, style);
+}
+
+function resetAll() {
+  resetViewer(viewerA);
+}
+
+function resetCompare() {
+  resetViewer(viewerCompareA);
+  resetViewer(viewerCompareB);
+}
+
+function resetCombined() {
+  resetViewer(viewerCombined);
+}
+
+// --------------------------------------------------
+// SINGLE PREDICTION
+// --------------------------------------------------
+
+async function predictSingle() {
+  clearError("singleError");
+  setLoading("predictBtn", true, "Predicting...");
+
+  try {
+    const smiles = readSmiles("smilesA");
+
+    const [prediction, structure] = await Promise.all([
+      getPrediction(smiles),
+      getStructure(smiles)
+    ]);
+
+    const sdf = validateSdf(structure);
+    lastSingleSdf = sdf;
+
+    singleModel = renderSdf(
+      viewerA, sdf, currentSingleStyle, "#22d3ee"
+    );
+
+    document.getElementById("singleLogS").textContent =
+      fmt(prediction.predicted_logS);
+
+    document.getElementById("singleMol").textContent =
+      fmtScientific(prediction.estimated_solubility_mol_L);
+
+    document.getElementById("singleSmiles").textContent =
+      prediction.smiles;
+
+    document.getElementById("singleMeaning").textContent =
+      explainLogS(prediction.predicted_logS);
+
+    document.getElementById("singleNote").textContent =
+      prediction.note ||
+      "This is a model estimate, not a laboratory measurement.";
+
+  } catch (error) {
+    showError("singleError", error.message);
+  } finally {
+    setLoading("predictBtn", false);
+  }
+}
+
+function setSingle(smiles) {
+  document.getElementById("smilesA").value = smiles;
+  predictSingle();
+}
+
+// --------------------------------------------------
+// COMPARISON
+// --------------------------------------------------
+
+async function compareMolecules() {
+  clearError("compareError");
+  setLoading("compareBtn", true, "Comparing...");
+
+  try {
+    const smilesA = readSmiles("smilesCompareA");
+    const smilesB = readSmiles("smilesCompareB");
+
+    const [resultA, resultB, structureA, structureB] =
+      await Promise.all([
+        getPrediction(smilesA),
+        getPrediction(smilesB),
+        getStructure(smilesA),
+        getStructure(smilesB)
+      ]);
+
+    lastCompareSdfA = validateSdf(structureA);
+    lastCompareSdfB = validateSdf(structureB);
+
+    compareResultA = resultA;
+    compareResultB = resultB;
+
+    modelCompareA = renderSdf(
+      viewerCompareA,
+      lastCompareSdfA,
+      currentCompareStyle,
+      "#22d3ee"
+    );
+
+    modelCompareB = renderSdf(
+      viewerCompareB,
+      lastCompareSdfB,
+      currentCompareStyle,
+      "#a78bfa"
+    );
+
+    document.getElementById("compareLogA").textContent =
+      fmt(resultA.predicted_logS);
+
+    document.getElementById("compareLogB").textContent =
+      fmt(resultB.predicted_logS);
+
+    document.getElementById("compareMolA").textContent =
+      fmtScientific(resultA.estimated_solubility_mol_L);
+
+    document.getElementById("compareMolB").textContent =
+      fmtScientific(resultB.estimated_solubility_mol_L);
+
+    updateComparison(resultA, resultB);
+
+    renderCombined(lastCompareSdfA, lastCompareSdfB);
+
+  } catch (error) {
+    showError("compareError", error.message);
+  } finally {
+    setLoading("compareBtn", false);
+  }
+}
+
+function setCompare(which, smiles) {
+  document.getElementById(
+    which === "A" ? "smilesCompareA" : "smilesCompareB"
+  ).value = smiles;
+
+  // Re-run comparison so the visual results remain synchronized.
+  compareMolecules();
+}
+
+function updateComparison(a, b) {
+  const logA = Number(a.predicted_logS);
+  const logB = Number(b.predicted_logS);
+  const molA = Number(a.estimated_solubility_mol_L);
+  const molB = Number(b.estimated_solubility_mol_L);
+
+  document.getElementById("deltaLog").textContent =
+    fmt(Math.abs(logA - logB));
+
+  let higher = "Similar predicted logS";
+  if (logA > logB) higher = "Molecule A";
+  if (logB > logA) higher = "Molecule B";
+
+  document.getElementById("higherLog").textContent = higher;
+
+  const ratio = Math.max(molA, molB) /
+                Math.max(Math.min(molA, molB), 1e-300);
+
+  document.getElementById("ratioMol").textContent =
+    Number.isFinite(ratio) ? `${fmtScientific(ratio)}×` : "—";
+
+  document.getElementById("barLabelA").textContent = fmt(logA, 2);
+  document.getElementById("barLabelB").textContent = fmt(logB, 2);
+
+  // Shared scale centered on zero; negative logS remains visible.
+  const maxAbs = Math.max(Math.abs(logA), Math.abs(logB), 1);
+  document.getElementById("barA").style.width =
+    `${Math.min(100, Math.abs(logA) / maxAbs * 100)}%`;
+
+  document.getElementById("barB").style.width =
+    `${Math.min(100, Math.abs(logB) / maxAbs * 100)}%`;
+
+  const difference = Math.abs(logA - logB);
+  let text = "";
+
+  if (Math.abs(logA - logB) < 0.05) {
+    text = "The model gives similar logS estimates for these two inputs.";
+  } else if (logA > logB) {
+    text = `Molecule A has a higher predicted logS by ${fmt(difference)} log units.`;
+  } else {
+    text = `Molecule B has a higher predicted logS by ${fmt(difference)} log units.`;
+  }
+
+  text += " A higher logS corresponds to a higher estimated aqueous solubility in this model.";
+
+  document.getElementById("compareMeaning").textContent =
+    text + " These are model estimates, not experimental measurements.";
+}
+
+// --------------------------------------------------
+// COMBINED 3D SCENE
+// --------------------------------------------------
+
+function renderCombined(sdfA, sdfB) {
+  if (!viewerCombined) return;
+
+  viewerCombined.clear();
+
+  const modelA = viewerCombined.addModel(sdfA, "sdf");
+  const modelB = viewerCombined.addModel(sdfB, "sdf");
+
+  // Shift B so both molecules can be viewed in one scene.
+  // This is only a visual layout, not a molecular interaction.
+  try {
+    const atomsA = modelA.selectedAtoms({});
+    const atomsB = modelB.selectedAtoms({});
+
+    if (atomsA.length && atomsB.length) {
+      const center = atoms => {
+        const sum = atoms.reduce((acc, atom) => {
+          acc.x += atom.x;
+          acc.y += atom.y;
+          acc.z += atom.z;
+          return acc;
+        }, {x:0,y:0,z:0});
+
+        return {
+          x: sum.x / atoms.length,
+          y: sum.y / atoms.length,
+          z: sum.z / atoms.length
+        };
+      };
+
+      const cA = center(atomsA);
+      const cB = center(atomsB);
+
+      const dx = cA.x - cB.x + 5;
+      const dy = cA.y - cB.y;
+      const dz = cA.z - cB.z;
+
+      modelB.translate(dx, dy, dz);
+    }
+  } catch (error) {
+    console.warn("Could not separate combined molecules:", error);
+  }
+
+  // Preserve element colors while adding clear contrasting outlines.
+  modelA.setStyle({}, {
+    stick: {
+      radius: 0.20,
+      colorscheme: "Jmol"
+    },
+    sphere: {
+      scale: 0.30,
+      colorscheme: "Jmol"
+    }
+  });
+
+  modelB.setStyle({}, {
+    stick: {
+      radius: 0.20,
+      colorscheme: "Jmol"
+    },
+    sphere: {
+      scale: 0.30,
+      colorscheme: "Jmol"
+    }
+  });
+
+  combinedModelA = modelA;
+  combinedModelB = modelB;
+
+  viewerCombined.zoomTo();
+  viewerCombined.zoom(1.12);
+  viewerCombined.render();
+}
+
+// --------------------------------------------------
+// EXPLANATION
+// --------------------------------------------------
+
+function explainLogS(logS) {
+  const value = Number(logS);
+
+  if (!Number.isFinite(value)) {
+    return "The model returned a non-finite value.";
+  }
+
+  const molL = Math.pow(10, value);
+
+  let interpretation;
+  if (value >= 0) {
+    interpretation =
+      "The predicted logS is zero or higher, corresponding to an estimated value of at least 1 mol/L.";
+  } else {
+    interpretation =
+      `The predicted logS is negative, corresponding to an estimated value of ${fmtScientific(molL)} mol/L.`;
+  }
+
+  return interpretation +
+    " This is a model estimate; actual solubility depends on experimental conditions.";
+}
+
+// --------------------------------------------------
+// API STATUS
+// --------------------------------------------------
+
+async function checkAPI() {
+  const status = document.getElementById("apiStatus");
+
+  try {
+    const response = await fetch(`${API_BASE}/api/health`);
+    if (!response.ok) throw new Error("API unavailable");
+
+    const data = await response.json();
+
+    status.textContent = data.status === "ok"
+      ? "● API CONNECTED"
+      : "● API RESPONSE";
+
+    status.style.color = "var(--green)";
+  } catch (_) {
+    status.textContent = "● API OFFLINE";
+    status.style.color = "var(--danger)";
+  }
+}
+
+// --------------------------------------------------
+// START
+// --------------------------------------------------
+
+window.addEventListener("DOMContentLoaded", async () => {
+  initViewers();
+  await checkAPI();
+
+  // Initial single prediction and structure.
+  predictSingle();
+
+  // Initial A-vs-B comparison.
+  compareMolecules();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,686 @@
+# ============================================================
+# CELL 4 — Interactive QM9 Molecular Property Predictor
+# ============================================================
+
+import torch
+import pandas as pd
+import numpy as np
+import gradio as gr
+import plotly.graph_objects as go
+from torch_geometric.data import Batch
+
+# ------------------------------------------------------------
+# 1. Check required objects from Cell 2
+# ------------------------------------------------------------
+
+if "gnn_dataset" not in globals():
+    raise RuntimeError(
+        "gnn_dataset is not available. Please run Cell 2 first."
+    )
+
+if "model" not in globals():
+    raise RuntimeError(
+        "Trained model is not available. Please run Cell 2 first."
+    )
+
+if "dataset" not in globals():
+    raise RuntimeError(
+        "QM9 dataset is not available. Please run Cell 2 first."
+    )
+
+if "test_dataset" not in globals():
+    raise RuntimeError(
+        "test_dataset is not available. Please run Cell 2 first."
+    )
+
+# ------------------------------------------------------------
+# 2. Device
+# ------------------------------------------------------------
+
+device = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+model = model.to(device)
+model.eval()
+
+print("Device:", device)
+print("QM9 molecules:", len(gnn_dataset))
+print("Test molecules:", len(test_dataset))
+
+# ------------------------------------------------------------
+# 3. Atomic number -> element symbol
+# ------------------------------------------------------------
+
+element_symbols = {
+    1: "H",
+    6: "C",
+    7: "N",
+    8: "O",
+    9: "F"
+}
+
+# ------------------------------------------------------------
+# 4. Get test molecule IDs
+# ------------------------------------------------------------
+
+test_ids = set()
+
+for item in test_dataset:
+    test_ids.add(int(item.mol_id))
+
+# ------------------------------------------------------------
+# 5. Load saved prediction and metrics files
+# ------------------------------------------------------------
+
+prediction_file = "/content/qm9_test_predictions.csv"
+metrics_file = "/content/qm9_metrics.csv"
+
+prediction_df = pd.read_csv(prediction_file)
+metrics_df = pd.read_csv(metrics_file)
+
+print("Prediction CSV loaded.")
+print("Metrics CSV loaded.")
+
+# ------------------------------------------------------------
+# 6. Molecular formula
+# ------------------------------------------------------------
+
+def get_formula(z):
+
+    counts = {}
+
+    for atomic_number in z.cpu().numpy():
+
+        atomic_number = int(atomic_number)
+
+        symbol = element_symbols.get(
+            atomic_number,
+            str(atomic_number)
+        )
+
+        counts[symbol] = counts.get(symbol, 0) + 1
+
+    order = ["C", "H", "N", "O", "F"]
+
+    formula = ""
+
+    for symbol in order:
+
+        if symbol in counts:
+
+            count = counts[symbol]
+
+            if count == 1:
+                formula += symbol
+            else:
+                formula += symbol + str(count)
+
+    return formula
+
+
+# ------------------------------------------------------------
+# 7. Create 3D molecular graph
+# ------------------------------------------------------------
+
+def create_3d_graph(data):
+
+    # The positions were added from the original QM9 dataset
+    pos = data.pos.cpu().numpy()
+    z = data.z.cpu().numpy()
+    edge_index = data.edge_index.cpu().numpy()
+
+    fig = go.Figure()
+
+    # --------------------------------------------------------
+    # Draw bonds
+    # --------------------------------------------------------
+
+    unique_edges = set()
+
+    for i in range(edge_index.shape[1]):
+
+        start = int(edge_index[0, i])
+        end = int(edge_index[1, i])
+
+        pair = tuple(sorted((start, end)))
+
+        if pair in unique_edges:
+            continue
+
+        unique_edges.add(pair)
+
+        fig.add_trace(
+            go.Scatter3d(
+                x=[
+                    pos[start, 0],
+                    pos[end, 0]
+                ],
+                y=[
+                    pos[start, 1],
+                    pos[end, 1]
+                ],
+                z=[
+                    pos[start, 2],
+                    pos[end, 2]
+                ],
+                mode="lines",
+                line=dict(width=5),
+                hoverinfo="none",
+                showlegend=False
+            )
+        )
+
+    # --------------------------------------------------------
+    # Draw atoms
+    # --------------------------------------------------------
+
+    labels = [
+        element_symbols.get(
+            int(atom),
+            str(int(atom))
+        )
+        for atom in z
+    ]
+
+    hover_text = []
+
+    for i, atom in enumerate(z):
+
+        symbol = element_symbols.get(
+            int(atom),
+            str(int(atom))
+        )
+
+        hover_text.append(
+            f"Atom {i + 1}<br>"
+            f"Element: {symbol}<br>"
+            f"Atomic number: {int(atom)}"
+        )
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=pos[:, 0],
+            y=pos[:, 1],
+            z=pos[:, 2],
+            mode="markers+text",
+            text=labels,
+            textposition="top center",
+            hovertext=hover_text,
+            hoverinfo="text",
+            marker=dict(
+                size=10,
+                opacity=0.9
+            ),
+            name="Atoms"
+        )
+    )
+
+    fig.update_layout(
+        title="3D Molecular Graph",
+        scene=dict(
+            xaxis_title="X",
+            yaxis_title="Y",
+            zaxis_title="Z",
+            aspectmode="data"
+        ),
+        height=550,
+        margin=dict(
+            l=0,
+            r=0,
+            t=50,
+            b=0
+        )
+    )
+
+    return fig
+
+
+# ------------------------------------------------------------
+# 8. Find columns in prediction CSV
+# ------------------------------------------------------------
+
+def find_column(df, words):
+
+    for column in df.columns:
+
+        column_lower = column.lower()
+
+        if all(
+            word in column_lower
+            for word in words
+        ):
+            return column
+
+    return None
+
+
+actual_column = find_column(
+    prediction_df,
+    ["actual"]
+)
+
+predicted_column = find_column(
+    prediction_df,
+    ["predicted"]
+)
+
+id_column = find_column(
+    prediction_df,
+    ["molecule"]
+)
+
+print("Actual column:", actual_column)
+print("Predicted column:", predicted_column)
+print("ID column:", id_column)
+
+
+# ------------------------------------------------------------
+# 9. Default molecule
+# ------------------------------------------------------------
+
+default_molecule = next(iter(test_ids))
+
+if id_column is not None:
+
+    try:
+
+        default_molecule = int(
+            prediction_df.iloc[0][id_column]
+        )
+
+    except:
+        pass
+
+print(
+    "Default test molecule:",
+    default_molecule
+)
+
+
+# ------------------------------------------------------------
+# 10. Prediction function
+# ------------------------------------------------------------
+
+def predict_molecule(molecule_index):
+
+    try:
+
+        if molecule_index is None:
+
+            raise ValueError(
+                "Please enter a QM9 molecule index."
+            )
+
+        molecule_index = int(molecule_index)
+
+        # ----------------------------------------------------
+        # Check valid index
+        # ----------------------------------------------------
+
+        if (
+            molecule_index < 0
+            or molecule_index >= len(gnn_dataset)
+        ):
+
+            raise ValueError(
+                f"Index must be between "
+                f"0 and {len(gnn_dataset) - 1}."
+            )
+
+        # ----------------------------------------------------
+        # Get graph used by the GCN
+        # ----------------------------------------------------
+
+        data = gnn_dataset[molecule_index]
+
+        # ----------------------------------------------------
+        # IMPORTANT:
+        # Get 3D coordinates from ORIGINAL QM9 dataset.
+        # Cell 2 intentionally did not put pos into gnn_dataset.
+        # ----------------------------------------------------
+
+        original_qm9_data = dataset[molecule_index]
+
+        data.pos = original_qm9_data.pos.float()
+
+        # ----------------------------------------------------
+        # Molecule information
+        # ----------------------------------------------------
+
+        atom_count = data.z.shape[0]
+
+        unique_bonds = set()
+
+        edges = data.edge_index.cpu().numpy()
+
+        for i in range(edges.shape[1]):
+
+            a = int(edges[0, i])
+            b = int(edges[1, i])
+
+            unique_bonds.add(
+                tuple(sorted((a, b)))
+            )
+
+        bond_count = len(unique_bonds)
+
+        formula = get_formula(data.z)
+
+        node_features = data.x.shape[1]
+
+        edge_count = data.edge_index.shape[1]
+
+        if molecule_index in test_ids:
+
+            split = "TEST"
+
+        else:
+
+            split = "TRAIN / VALIDATION"
+
+        # ----------------------------------------------------
+        # Prepare graph for model
+        # ----------------------------------------------------
+
+        graph_batch = Batch.from_data_list(
+            [data]
+        ).to(device)
+
+        # ----------------------------------------------------
+        # Prediction
+        # ----------------------------------------------------
+
+        with torch.no_grad():
+
+            prediction = model(
+                graph_batch
+            ).view(-1)[0].item()
+
+        # ----------------------------------------------------
+        # Actual dipole moment
+        # ----------------------------------------------------
+
+        actual = data.y.view(-1)[0].item()
+
+        absolute_error = abs(
+            actual - prediction
+        )
+
+        # ----------------------------------------------------
+        # Molecule information
+        # ----------------------------------------------------
+
+        information = f"""
+### Molecule Information
+
+| Property | Value |
+|---|---:|
+| **QM9 Molecule Index** | {molecule_index} |
+| **Dataset Split** | {split} |
+| **Molecular Formula** | {formula} |
+| **Number of Atoms** | {atom_count} |
+| **Number of Bonds** | {bond_count} |
+| **Node Feature Dimension** | {node_features} |
+| **Graph Edge Count** | {edge_count} |
+| **Target Property** | Dipole Moment |
+"""
+
+        # ----------------------------------------------------
+        # Prediction result
+        # ----------------------------------------------------
+
+        prediction_result = f"""
+## Dipole Moment Prediction
+
+### Predicted Value
+
+# {prediction:.6f}
+
+### Actual Value
+
+# {actual:.6f}
+
+### Absolute Error
+
+# {absolute_error:.6f}
+"""
+
+        # ----------------------------------------------------
+        # 3D graph
+        # ----------------------------------------------------
+
+        graph = create_3d_graph(data)
+
+        # ----------------------------------------------------
+        # Single prediction CSV
+        # ----------------------------------------------------
+
+        single_prediction = pd.DataFrame({
+
+            "Molecule_ID": [
+                molecule_index
+            ],
+
+            "Molecular_Formula": [
+                formula
+            ],
+
+            "Actual_Dipole": [
+                actual
+            ],
+
+            "Predicted_Dipole": [
+                prediction
+            ],
+
+            "Absolute_Error": [
+                absolute_error
+            ]
+        })
+
+        output_file = (
+            "/content/qm9_single_molecule_prediction.csv"
+        )
+
+        single_prediction.to_csv(
+            output_file,
+            index=False
+        )
+
+        return (
+            information,
+            graph,
+            prediction_result,
+            output_file
+        )
+
+    except Exception as e:
+
+        error_message = f"""
+### Error
+
+`{str(e)}`
+
+Please enter a valid QM9 molecule index.
+"""
+
+        return (
+            error_message,
+            go.Figure(),
+            "",
+            None
+        )
+
+
+# ------------------------------------------------------------
+# 11. Prediction distribution
+# ------------------------------------------------------------
+
+distribution_fig = go.Figure()
+
+if predicted_column is not None:
+
+    distribution_fig.add_trace(
+        go.Histogram(
+            x=prediction_df[
+                predicted_column
+            ],
+            nbinsx=40,
+            name="Predicted Dipole"
+        )
+    )
+
+distribution_fig.update_layout(
+    title="Distribution of Predicted Dipole Moments",
+    xaxis_title="Predicted Dipole Moment",
+    yaxis_title="Number of Molecules",
+    height=400
+)
+
+
+# ------------------------------------------------------------
+# 12. Model metrics
+# ------------------------------------------------------------
+
+metrics_text = "## Model Performance\n\n"
+
+for _, row in metrics_df.iterrows():
+
+    metric_name = str(row.iloc[0])
+    metric_value = row.iloc[1]
+
+    try:
+
+        metric_value = float(metric_value)
+
+        metrics_text += (
+            f"**{metric_name}:** "
+            f"{metric_value:.6f}\n\n"
+        )
+
+    except:
+
+        metrics_text += (
+            f"**{metric_name}:** "
+            f"{metric_value}\n\n"
+        )
+
+
+# ------------------------------------------------------------
+# 13. Build Gradio interface
+# ------------------------------------------------------------
+
+with gr.Blocks(
+    title="QM9 Molecular Property Predictor"
+) as demo:
+
+    gr.Markdown(
+        """
+# 🧪 QM9 Molecular Property Predictor
+
+### Molecular Property Prediction Using a Graph Neural Network
+
+This application uses the trained **GCN model** developed on
+the **QM9 dataset** to predict the **dipole moment** of a molecule.
+
+Select a molecule using its **QM9 molecule index**.
+"""
+    )
+
+    gr.Markdown("---")
+
+    with gr.Row():
+
+        with gr.Column(
+            scale=1
+        ):
+
+            molecule_input = gr.Number(
+                label="QM9 Molecule Index",
+                value=default_molecule,
+                precision=0
+            )
+
+            predict_button = gr.Button(
+                "🔬 Predict Molecule",
+                variant="primary"
+            )
+
+            gr.Markdown(
+                """
+**Tip:** For a fair evaluation demonstration,
+use a molecule from the **TEST** set.
+"""
+            )
+
+        with gr.Column(
+            scale=2
+        ):
+
+            molecule_information = gr.Markdown(
+                "Enter a molecule index and click Predict."
+            )
+
+    gr.Markdown("---")
+
+    gr.Markdown(
+        "## Molecular Structure"
+    )
+
+    molecular_graph = gr.Plot(
+        label="3D Molecular Graph"
+    )
+
+    gr.Markdown("---")
+
+    prediction_output = gr.Markdown()
+
+    gr.Markdown("---")
+
+    with gr.Row():
+
+        with gr.Column():
+
+            gr.Markdown(
+                metrics_text
+            )
+
+        with gr.Column():
+
+            distribution_plot = gr.Plot(
+                distribution_fig
+            )
+
+    gr.Markdown("---")
+
+    download_file = gr.File(
+        label="Download Prediction CSV"
+    )
+
+    # --------------------------------------------------------
+    # Button action
+    # --------------------------------------------------------
+
+    predict_button.click(
+        fn=predict_molecule,
+        inputs=molecule_input,
+        outputs=[
+            molecule_information,
+            molecular_graph,
+            prediction_output,
+            download_file
+        ]
+    )
+
+
+# ------------------------------------------------------------
+# 14. Launch
+# ------------------------------------------------------------
+
+print("\nStarting QM9 application...")
+
+demo.launch(
+    share=True,
+    debug=True
+)

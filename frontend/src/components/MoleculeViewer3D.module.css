@@ -1,0 +1,239 @@
+.wrapper {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  gap: 1rem;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.fullscreenWrapper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1000;
+  background: var(--bg-main);
+  padding: 2rem;
+  box-sizing: border-box;
+}
+
+.container {
+  position: relative;
+  flex: 1;
+  background: rgba(10, 14, 23, 0.4);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(60, 75, 100, 0.2);
+}
+
+.viewer {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.toolbar {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  gap: 0.5rem;
+  background: rgba(15, 20, 30, 0.85);
+  backdrop-filter: blur(8px);
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(60, 75, 100, 0.4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.toolbar button {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.toolbar button:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main);
+}
+
+.toolbar button.active {
+  background: var(--accent-glow);
+  color: var(--accent-secondary);
+  border-color: rgba(14, 165, 233, 0.3);
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 0 0.25rem;
+}
+
+.tooltip {
+  position: fixed;
+  background: rgba(15, 20, 30, 0.95);
+  border: 1px solid rgba(14, 165, 233, 0.5);
+  color: #fff;
+  padding: 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  min-width: 200px;
+  overflow: hidden;
+}
+
+.ttHeader {
+  background: rgba(30, 38, 55, 0.8);
+  padding: 0.5rem 1rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  border-bottom: 1px solid rgba(60, 75, 100, 0.4);
+  color: var(--accent-secondary);
+}
+
+.ttBody {
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ttBody div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ttBody strong {
+  color: #fff;
+}
+
+.sidePanel {
+  width: 280px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.spHeader {
+  padding: 1rem;
+  background: rgba(30, 38, 55, 0.5);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.spHeader h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+.clearBtn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.clearBtn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.spContent {
+  padding: 1.5rem 1rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.atomHero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.atomSymbol {
+  width: 48px;
+  height: 48px;
+  background: var(--accent-glow);
+  border: 1px solid var(--accent-primary);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent-secondary);
+}
+
+.atomIndex {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.spGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.spRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px dashed rgba(60, 75, 100, 0.3);
+  padding-bottom: 0.5rem;
+}
+
+.spLabel {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.spValue {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+  text-align: right;
+  max-width: 60%;
+  word-break: break-all;
+}

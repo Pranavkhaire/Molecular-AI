@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+*.pt
+*.pth
+*.ckpt
+
+*.pt
+*.pth
+*.ckpt
+Drugs to send/IC50_bind.tsv

@@ -1,0 +1,4 @@
+model,minimum_test_samples,valid_assay_count,pearson_correlation,spearman_correlation
+Baseline GCN,100,428,0.22064039989096415,0.2598082016132677
+Improved GINE,100,428,0.30464861279599853,0.36808681529159826
+Weighted GINE,100,428,0.3025570295730233,0.33491671944390355

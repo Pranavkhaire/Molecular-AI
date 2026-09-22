@@ -1,0 +1,1431 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MolSolv AI | Molecular Intelligence Lab</title>
+
+<!-- 3D molecular viewer -->
+<script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+
+<style>
+:root {
+  --bg: #080e1a;
+  --panel: #101827;
+  --panel2: #172338;
+  --border: #293952;
+  --text: #f1f5f9;
+  --muted: #9aabc4;
+  --cyan: #22d3ee;
+  --coral: #fb7185;
+  --purple: #a78bfa;
+  --green: #34d399;
+  --danger: #f87171;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at top left, #14223b 0%, transparent 45%),
+    var(--bg);
+  color: var(--text);
+  font-family: Inter, Segoe UI, Arial, sans-serif;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 17px 5%;
+  background: rgba(8,14,26,.94);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+}
+
+.logo {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.7px;
+}
+
+.logo span {
+  color: var(--cyan);
+}
+
+.status {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--green);
+  border: 1px solid #246b5a;
+  background: #103129;
+  padding: 8px 12px;
+  border-radius: 20px;
+}
+
+main {
+  width: min(1400px, 94%);
+  margin: 34px auto 70px;
+}
+
+.hero {
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-size: clamp(32px, 5vw, 54px);
+  line-height: 1.05;
+  margin: 13px 0;
+  letter-spacing: -1.8px;
+}
+
+h1 span {
+  color: var(--cyan);
+}
+
+.subtitle {
+  max-width: 720px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.panel {
+  background: rgba(16,24,39,.94);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 25px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-head h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.step {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.panel-body {
+  padding: 22px;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.two-col > section + section {
+  border-left: 1px solid var(--border);
+}
+
+label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+
+.input-row {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  background: #080f1d;
+  color: white;
+  border: 1px solid #34445e;
+  border-radius: 9px;
+  padding: 14px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px #22d3ee1b;
+}
+
+.primary {
+  background: var(--cyan);
+  color: #06111c;
+  border: 0;
+  border-radius: 9px;
+  padding: 0 22px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: .2s;
+}
+
+.primary:hover {
+  background: #67e8f9;
+  transform: translateY(-1px);
+}
+
+.secondary {
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  padding: 9px 13px;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+
+.secondary:hover {
+  border-color: var(--cyan);
+}
+
+.secondary.active {
+  background: var(--cyan);
+  color: #06111c;
+  font-weight: 700;
+  border-color: var(--cyan);
+}
+
+.presets, .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.preset {
+  background: #1a2940;
+  border: 1px solid #30425e;
+  color: #cbd5e1;
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.preset:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.atom-tooltip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid var(--cyan);
+  color: #f8fafc;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  display: none;
+}
+
+.atom-tooltip.show {
+  display: block;
+}
+
+.viewer {
+  position: relative;
+  height: 390px;
+  min-height: 300px;
+  background: #e9eef5;
+  border: 1px solid #cad4e1;
+  border-radius: 12px;
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+.viewer.small {
+  height: 320px;
+}
+
+.viewer canvas {
+  outline: none;
+}
+
+.viewer-label {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  background: rgba(8,14,26,.88);
+  color: #dbeafe;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.result-number {
+  font-size: clamp(38px, 5vw, 55px);
+  font-weight: 850;
+  color: var(--cyan);
+  letter-spacing: -2px;
+  overflow-wrap: anywhere;
+}
+
+.unit {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.metric {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 15px;
+  min-width: 0;
+}
+
+.metric .name {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 9px;
+}
+
+.metric .value {
+  font-size: 22px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.metric .sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.explanation {
+  background: #102b2b;
+  border: 1px solid #1b5754;
+  border-left: 4px solid var(--green);
+  padding: 17px;
+  border-radius: 9px;
+  margin-top: 18px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.explanation strong {
+  display: block;
+  color: var(--green);
+  margin-bottom: 7px;
+}
+
+.notice {
+  padding: 14px;
+  background: #1b2235;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: #bac7db;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+.error {
+  display: none;
+  background: #351b29;
+  color: #fecdd3;
+  border: 1px solid #854056;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.error.show {
+  display: block;
+}
+
+.section-title {
+  margin: 42px 0 15px;
+}
+
+.section-title h2 {
+  font-size: 25px;
+  margin: 8px 0;
+}
+
+.section-title p {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.molecule-card {
+  padding: 20px;
+}
+
+.molecule-card h3 {
+  margin: 0 0 17px;
+}
+
+.a-color { color: var(--cyan); }
+.b-color { color: var(--purple); }
+
+.comparison-summary {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+}
+
+.summary-card {
+  background: #131f31;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 15px;
+}
+
+.summary-card .name {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.summary-card .value {
+  font-size: 20px;
+  font-weight: 800;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.bar-wrap {
+  margin-top: 20px;
+  padding: 18px;
+  background: #0b1423;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0,1fr) 65px;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  font-size: 12px;
+}
+
+.bar-track {
+  height: 12px;
+  background: #26344a;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 20px;
+  transition: width .5s ease;
+}
+
+.fill-a { background: var(--cyan); }
+.fill-b { background: var(--purple); }
+
+.combined-view {
+  padding: 22px;
+}
+
+footer {
+  text-align: center;
+  color: #70829d;
+  font-size: 11px;
+  padding: 20px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 850px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .two-col > section + section {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .viewer {
+    height: 320px;
+  }
+
+  .comparison-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  main { width: 94%; margin-top: 22px; }
+  .panel-body, .molecule-card, .combined-view { padding: 14px; }
+  .panel-head { padding: 15px; }
+  .input-row { flex-direction: column; }
+  .primary { padding: 13px; }
+  .metric-grid { grid-template-columns: 1fr; }
+  .viewer { height: 280px; min-height: 250px; }
+  .viewer.small { height: 270px; }
+}
+</style>
+</head>
+
+<body>
+<header>
+  <div class="logo">MolSolv <span>AI</span></div>
+  <div class="status" id="apiStatus">● CHECKING API</div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="eyebrow">Molecular Intelligence Lab</div>
+    <h1>Understand molecules.<br><span>Predict solubility.</span></h1>
+    <p class="subtitle">
+      Explore molecular structures in interactive 3D, estimate aqueous
+      solubility with your trained Graph Attention Network, and compare
+      two molecules side by side.
+    </p>
+  </div>
+
+  <!-- SINGLE MOLECULE -->
+  <div class="panel two-col">
+    <section>
+      <div class="panel-head">
+        <h2>01 / Molecule Input</h2>
+        <span class="step">SINGLE PREDICTION</span>
+      </div>
+
+      <div class="panel-body">
+        <label for="smilesA">Enter molecule SMILES</label>
+
+        <div class="input-row">
+          <input id="smilesA" value="CC(=O)O"
+                 placeholder="Example: CCO">
+          <button class="primary" id="predictBtn"
+                  onclick="predictSingle()">Predict →</button>
+        </div>
+
+        <div class="presets">
+          <button class="preset" onclick="setSingle('CCO')">Ethanol</button>
+          <button class="preset" onclick="setSingle('c1ccccc1')">Benzene</button>
+          <button class="preset" onclick="setSingle('CC(=O)O')">Acetic acid</button>
+          <button class="preset" onclick="setSingle('CCCC=C')">1-Pentene</button>
+          <button class="preset" onclick="setSingle('CC(=O)Oc1ccccc1C(=O)O')">Aspirin</button>
+        </div>
+
+        <div id="viewerA" class="viewer">
+          <div class="viewer-label">3D MOLECULAR STRUCTURE</div>
+          <div class="atom-tooltip" id="tooltipA"></div>
+        </div>
+
+        <div class="toolbar" id="toolbarSingle">
+          <button class="secondary" data-style="stick" onclick="setStyleAll('stick', this)">Stick</button>
+          <button class="secondary" data-style="wireframe" onclick="setStyleAll('wireframe', this)">Wireframe</button>
+          <button class="secondary" data-style="sphere" onclick="setStyleAll('sphere', this)">Space fill</button>
+          <button class="secondary active" data-style="ball" onclick="setStyleAll('ball', this)">Ball & stick</button>
+          <button class="secondary" onclick="resetAll()">Reset view</button>
+        </div>
+
+        <div id="singleError" class="error"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="panel-head">
+        <h2>02 / Prediction Results</h2>
+        <span class="step">GAT MODEL</span>
+      </div>
+
+      <div class="panel-body">
+        <label>Predicted aqueous solubility</label>
+        <div class="result-number" id="singleLogS">—</div>
+        <div class="unit">logS (mol/L)</div>
+
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="name">Estimated molar solubility</div>
+            <div class="value" id="singleMol">—</div>
+            <div class="sub">mol/L</div>
+          </div>
+          <div class="metric">
+            <div class="name">Input molecule</div>
+            <div class="value" id="singleSmiles">—</div>
+          </div>
+        </div>
+
+        <div class="explanation">
+          <strong>What does this mean?</strong>
+          <div id="singleMeaning">
+            Enter a molecule and click Predict to see the model's estimate.
+          </div>
+        </div>
+
+        <div class="notice" id="singleNote">
+          This is a model estimate, not a laboratory measurement.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MOLECULE COMPARISON -->
+  <div class="section-title">
+    <div class="eyebrow">Molecular Comparison</div>
+    <h2>Compare two molecules</h2>
+    <p>Predict both molecules, inspect their structures, and compare
+       the model outputs.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>03 / Comparison Lab</h2>
+      <span class="step">MOLECULE A VS B</span>
+    </div>
+
+    <div class="panel-body">
+      <div class="two-col">
+        <section class="molecule-card">
+          <h3 class="a-color">● Molecule A</h3>
+          <label for="smilesCompareA">SMILES A</label>
+          <input id="smilesCompareA" value="CCO">
+
+          <div class="presets">
+            <button class="preset" onclick="setCompare('A','CCO')">Ethanol</button>
+            <button class="preset" onclick="setCompare('A','c1ccccc1')">Benzene</button>
+            <button class="preset" onclick="setCompare('A','CC(=O)O')">Acetic acid</button>
+          </div>
+
+          <div id="viewerCompareA" class="viewer small">
+            <div class="viewer-label">MOLECULE A · CYAN</div>
+            <div class="atom-tooltip" id="tooltipCompareA"></div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric">
+              <div class="name">Predicted logS</div>
+              <div class="value a-color" id="compareLogA">—</div>
+            </div>
+            <div class="metric">
+              <div class="name">Estimated mol/L</div>
+              <div class="value" id="compareMolA">—</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="molecule-card">
+          <h3 class="b-color">● Molecule B</h3>
+          <label for="smilesCompareB">SMILES B</label>
+          <input id="smilesCompareB" value="c1ccccc1">
+
+          <div class="presets">
+            <button class="preset" onclick="setCompare('B','CCCC=C')">1-Pentene</button>
+            <button class="preset" onclick="setCompare('B','CC(=O)O')">Acetic acid</button>
+            <button class="preset" onclick="setCompare('B','CC(=O)Oc1ccccc1C(=O)O')">Aspirin</button>
+          </div>
+
+          <div id="viewerCompareB" class="viewer small">
+            <div class="viewer-label">MOLECULE B · PURPLE</div>
+            <div class="atom-tooltip" id="tooltipCompareB"></div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric">
+              <div class="name">Predicted logS</div>
+              <div class="value b-color" id="compareLogB">—</div>
+            </div>
+            <div class="metric">
+              <div class="name">Estimated mol/L</div>
+              <div class="value" id="compareMolB">—</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="toolbar" id="toolbarCompare">
+        <button class="primary" id="compareBtn" onclick="compareMolecules()">
+          Compare molecules →
+        </button>
+        <button class="secondary" data-style="stick" onclick="setCompareStyle('stick', this)">Stick</button>
+        <button class="secondary" data-style="wireframe" onclick="setCompareStyle('wireframe', this)">Wireframe</button>
+        <button class="secondary" data-style="sphere" onclick="setCompareStyle('sphere', this)">Space fill</button>
+        <button class="secondary active" data-style="ball" onclick="setCompareStyle('ball', this)">Ball & stick</button>
+        <button class="secondary" onclick="resetCompare()">Reset views</button>
+      </div>
+
+      <div id="compareError" class="error"></div>
+
+      <div class="comparison-summary">
+        <div class="summary-card">
+          <div class="name">Difference in predicted logS</div>
+          <div class="value" id="deltaLog">—</div>
+        </div>
+        <div class="summary-card">
+          <div class="name">Higher predicted logS</div>
+          <div class="value" id="higherLog">—</div>
+        </div>
+        <div class="summary-card">
+          <div class="name">Ratio of estimated molar values</div>
+          <div class="value" id="ratioMol">—</div>
+        </div>
+      </div>
+
+      <div class="bar-wrap">
+        <strong>Predicted logS comparison</strong>
+        <div class="unit">Bars show relative values on a shared zero-centered scale.</div>
+
+        <div class="bar-row">
+          <span class="a-color">Molecule A</span>
+          <div class="bar-track"><div class="bar-fill fill-a" id="barA"></div></div>
+          <span id="barLabelA">—</span>
+        </div>
+
+        <div class="bar-row">
+          <span class="b-color">Molecule B</span>
+          <div class="bar-track"><div class="bar-fill fill-b" id="barB"></div></div>
+          <span id="barLabelB">—</span>
+        </div>
+      </div>
+
+      <div class="explanation">
+        <strong>Comparison interpretation</strong>
+        <div id="compareMeaning">
+          Enter two SMILES and click Compare molecules.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMBINED VIEW -->
+  <div class="section-title">
+    <div class="eyebrow">Shared 3D Scene</div>
+    <h2>Explore both molecules together</h2>
+    <p>View both generated conformations in one interactive scene.
+       Their positions are for visualization only.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>04 / Combined 3D Visualization</h2>
+      <span class="step">SHARED SCENE</span>
+    </div>
+
+    <div class="combined-view">
+      <div class="legend">
+        <span><i class="dot" style="background:var(--cyan)"></i>Molecule A</span>
+        <span><i class="dot" style="background:var(--purple)"></i>Molecule B</span>
+      </div>
+
+      <div id="viewerCombined" class="viewer" style="height:480px">
+        <div class="viewer-label">COMBINED MOLECULAR VIEW</div>
+        <div class="atom-tooltip" id="tooltipCombined"></div>
+      </div>
+
+      <div class="toolbar" id="toolbarCombined">
+        <button class="secondary" data-style="stick" onclick="setCombinedStyle('stick', this)">Stick</button>
+        <button class="secondary" data-style="wireframe" onclick="setCombinedStyle('wireframe', this)">Wireframe</button>
+        <button class="secondary" data-style="sphere" onclick="setCombinedStyle('sphere', this)">Space fill</button>
+        <button class="secondary active" data-style="ball" onclick="setCombinedStyle('ball', this)">Ball & stick</button>
+        <button class="secondary" onclick="resetCombined()">Reset view</button>
+      </div>
+
+      <div class="notice">
+        <strong>Scientific note:</strong> The combined view displays two
+        separate molecules in one scene. It does not chemically join them,
+        simulate a reaction, predict binding, or estimate mixture solubility.
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  MolSolv AI · GAT-based aqueous solubility estimation · Educational research prototype
+</footer>
+
+<script>
+"use strict";
+
+// --------------------------------------------------
+// CONFIGURATION & FALLBACKS
+// --------------------------------------------------
+
+const API_BASE = (function() {
+  if (typeof window !== "undefined" && window.location && window.location.protocol.startsWith("http")) {
+    return window.location.origin;
+  }
+  return "http://127.0.0.1:8000";
+})();
+
+const ELEMENT_NAMES = {
+  H: "Hydrogen",
+  He: "Helium",
+  Li: "Lithium",
+  Be: "Beryllium",
+  B: "Boron",
+  C: "Carbon",
+  N: "Nitrogen",
+  O: "Oxygen",
+  F: "Fluorine",
+  Ne: "Neon",
+  Na: "Sodium",
+  Mg: "Magnesium",
+  Al: "Aluminum",
+  Si: "Silicon",
+  P: "Phosphorus",
+  S: "Sulfur",
+  Cl: "Chlorine",
+  Ar: "Argon",
+  K: "Potassium",
+  Ca: "Calcium",
+  Br: "Bromine",
+  I: "Iodine"
+};
+
+const PRESET_FALLBACKS = {
+  "CC(=O)O": {
+    logS: 0.7048,
+    solubility: 5.0681,
+    sdf: "\n     RDKit          3D\n\n  8  7  0  0  0  0  0  0  0  0999 V2000\n   -0.9335   -0.0601   -0.2304 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.4936    0.2789    0.0469 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0325    1.3566   -0.1361 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.1814   -0.7645    0.5462 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.4427    0.8203   -0.6327 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.4305   -0.3576    0.6963 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.9867   -0.8625   -0.9702 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.0859   -0.4112    0.6800 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  1  5  1  0\n  1  6  1  0\n  1  7  1  0\n  4  8  1  0\nM  END\n"
+  },
+  "CCO": {
+    logS: 0.5821,
+    solubility: 3.8207,
+    sdf: "\n     RDKit          3D\n\n  9  8  0  0  0  0  0  0  0  0999 V2000\n   -0.9666    0.2612    0.2185 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.3820   -0.3786   -0.0327 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2902    0.6168   -0.4799 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.3482    0.7287   -0.6953 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8839    1.0533    0.9701 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.6921   -0.4800    0.5652 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.3022   -1.1536   -0.8009 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.7727   -0.8246    0.8869 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.1438    0.1767   -0.6320 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  1  4  1  0\n  1  5  1  0\n  1  6  1  0\n  2  7  1  0\n  2  8  1  0\n  3  9  1  0\nM  END\n"
+  },
+  "c1ccccc1": {
+    logS: -1.9392,
+    solubility: 0.0115,
+    sdf: "\n     RDKit          3D\n\n 12 12  0  0  0  0  0  0  0  0999 V2000\n    0.4848    1.3076    0.0252 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8900    1.0730    0.0456 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.3748   -0.2346    0.0204 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.4848   -1.3076   -0.0252 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.8900   -1.0730   -0.0456 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.3748    0.2346   -0.0204 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.8626    2.3264    0.0448 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.5834    1.9090    0.0812 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.4459   -0.4174    0.0364 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8626   -2.3264   -0.0448 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.5834   -1.9090   -0.0812 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.4459    0.4174   -0.0364 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  3  4  1  0\n  4  5  2  0\n  5  6  1  0\n  6  1  2  0\n  1  7  1  0\n  2  8  1  0\n  3  9  1  0\n  4 10  1  0\n  5 11  1  0\n  6 12  1  0\nM  END\n"
+  },
+  "CCCC=C": {
+    logS: -2.7457,
+    solubility: 0.0018,
+    sdf: "\n     RDKit          3D\n\n 15 14  0  0  0  0  0  0  0  0999 V2000\n   -1.8461   -0.4602   -0.6960 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.0528    0.5153    0.1622 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.2759   -0.0538    0.6670 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.2697   -0.3085   -0.4308 C   0  0  0  0  0  0  0  0  0  0  0  0\n    2.4211    0.3609   -0.5696 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.8173   -0.0270   -0.9559 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.0264   -1.3974   -0.1601 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.3250   -0.6902   -1.6301 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.8770    1.4376   -0.4044 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.6650    0.7888    1.0301 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.0984   -0.9927    1.2051 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.6966    0.6471    1.3990 H   0  0  0  0  0  0  0  0  0  0  0  0\n    1.0354   -1.1001   -1.1393 H   0  0  0  0  0  0  0  0  0  0  0  0\n    2.7072    1.1540    0.1141 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.1054    0.1263   -1.3793 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  1  0\n  3  4  1  0\n  4  5  2  0\n  1  6  1  0\n  1  7  1  0\n  1  8  1  0\n  2  9  1  0\n  2 10  1  0\n  3 11  1  0\n  3 12  1  0\n  4 13  1  0\n  5 14  1  0\n  5 15  1  0\nM  END\n"
+  },
+  "CC(=O)Oc1ccccc1C(=O)O": {
+    logS: -1.9397,
+    solubility: 0.0115,
+    sdf: "\n     RDKit          3D\n\n 21 21  0  0  0  0  0  0  0  0999 V2000\n    3.3143   -0.8347   -0.5669 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.9109   -0.3984   -0.8642 C   0  0  0  0  0  0  0  0  0  0  0  0\n    1.3362   -0.5928   -1.9276 O   0  0  0  0  0  0  0  0  0  0  0  0\n    1.4036    0.2707    0.2442 O   0  0  0  0  0  0  0  0  0  0  0  0\n    0.0630    0.6337    0.0852 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.1909    1.9596   -0.2807 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.5065    2.3944   -0.4282 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.5616    1.5117   -0.1994 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -2.3044    0.1915    0.1849 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.9853   -0.2627    0.3391 C   0  0  0  0  0  0  0  0  0  0  0  0\n   -0.7051   -1.6561    0.7753 C   0  0  0  0  0  0  0  0  0  0  0  0\n    0.3823   -2.1444    1.0215 O   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.8251   -2.3955    0.8923 O   0  0  0  0  0  0  0  0  0  0  0  0\n    3.6997   -1.4131   -1.4114 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.3252   -1.4720    0.3210 H   0  0  0  0  0  0  0  0  0  0  0  0\n    3.9509    0.0412   -0.4206 H   0  0  0  0  0  0  0  0  0  0  0  0\n    0.6317    2.6467   -0.4579 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.7103    3.4209   -0.7236 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.5884    1.8507   -0.3173 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -3.1456   -0.4743    0.3645 H   0  0  0  0  0  0  0  0  0  0  0  0\n   -1.4946   -3.2773    1.1641 H   0  0  0  0  0  0  0  0  0  0  0  0\n  1  2  1  0\n  2  3  2  0\n  2  4  1  0\n  4  5  1  0\n  5  6  2  0\n  6  7  1  0\n  7  8  2  0\n  8  9  1  0\n  9 10  2  0\n 10 11  1  0\n 11 12  2  0\n 11 13  1  0\n 10  5  1  0\n  1 14  1  0\n  1 15  1  0\n  1 16  1  0\n  6 17  1  0\n  7 18  1  0\n  8 19  1  0\n  9 20  1  0\n 13 21  1  0\nM  END\n"
+  }
+};
+
+let viewerA = null;
+let viewerCompareA = null;
+let viewerCompareB = null;
+let viewerCombined = null;
+
+let currentSingleStyle = "ball";
+let currentCompareStyle = "ball";
+let currentCombinedStyle = "ball";
+
+let lastSingleSdf = null;
+let lastCompareSdfA = null;
+let lastCompareSdfB = null;
+
+// --------------------------------------------------
+// INITIALIZE VIEWERS
+// --------------------------------------------------
+
+function initViewers() {
+  if (typeof $3Dmol === "undefined") {
+    showError("singleError", "3Dmol.js did not load. Check your internet connection.");
+    return;
+  }
+
+  viewerA = createViewer("viewerA");
+  viewerCompareA = createViewer("viewerCompareA");
+  viewerCompareB = createViewer("viewerCompareB");
+  viewerCombined = createViewer("viewerCombined");
+
+  window.addEventListener("resize", resizeViewers);
+}
+
+function createViewer(id) {
+  const element = document.getElementById(id);
+  if (!element) return null;
+
+  return $3Dmol.createViewer(element, {
+    backgroundColor: "#e9eef5",
+    antialias: true
+  });
+}
+
+function resizeViewers() {
+  [viewerA, viewerCompareA, viewerCompareB, viewerCombined]
+    .filter(Boolean)
+    .forEach(v => {
+      try {
+        v.resize();
+        v.render();
+      } catch (_) {}
+    });
+}
+
+// --------------------------------------------------
+// API HELPERS & ROBUST FALLBACKS
+// --------------------------------------------------
+
+async function postJSON(path, body) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+
+  const raw = await response.text();
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    throw new Error(`Server did not return JSON (HTTP ${response.status}).`);
+  }
+
+  if (!response.ok) {
+    throw new Error(data.detail || `Request failed (${response.status})`);
+  }
+
+  return data;
+}
+
+async function getStructure(smiles) {
+  try {
+    const res = await postJSON("/api/structure", { smiles });
+    return res;
+  } catch (err) {
+    if (PRESET_FALLBACKS[smiles]) {
+      return { sdf: PRESET_FALLBACKS[smiles].sdf, fallback: true };
+    }
+    throw err;
+  }
+}
+
+async function getPrediction(smiles) {
+  try {
+    const res = await postJSON("/api/predict", { smiles });
+    return res;
+  } catch (err) {
+    if (PRESET_FALLBACKS[smiles]) {
+      const fb = PRESET_FALLBACKS[smiles];
+      return {
+        smiles,
+        predicted_logS: fb.logS,
+        estimated_solubility_mol_L: fb.solubility,
+        note: "Estimated using offline pre-computed values.",
+        fallback: true
+      };
+    }
+    throw err;
+  }
+}
+
+function validateSdf(data) {
+  if (!data || typeof data.sdf !== "string" || !data.sdf.includes("M  END")) {
+    throw new Error("The structure endpoint returned invalid SDF data.");
+  }
+  return data.sdf;
+}
+
+// --------------------------------------------------
+// ERROR / FORMATTING HELPERS
+// --------------------------------------------------
+
+function showError(id, message) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add("show");
+}
+
+function clearError(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = "";
+  el.classList.remove("show");
+}
+
+function fmt(value, digits = 4) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return n.toFixed(digits);
+}
+
+function fmtScientific(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (n === 0) return "0";
+  if (Math.abs(n) >= 0.001 && Math.abs(n) < 10000) {
+    return n.toPrecision(4);
+  }
+  return n.toExponential(3);
+}
+
+function setLoading(buttonId, loading, text) {
+  const button = document.getElementById(buttonId);
+  if (!button) return;
+  button.disabled = loading;
+  if (loading) {
+    button.dataset.oldText = button.textContent;
+    button.textContent = text || "Working...";
+  } else {
+    button.textContent = button.dataset.oldText || text || "Submit";
+  }
+}
+
+function readSmiles(id) {
+  const value = document.getElementById(id).value.trim();
+  if (!value) throw new Error("Please enter a SMILES string.");
+  return value;
+}
+
+// --------------------------------------------------
+// 3D STYLES & INTERACTION
+// --------------------------------------------------
+
+function getStyleSpec(style) {
+  if (style === "wireframe") {
+    return {
+      line: { linewidth: 1.5, colorscheme: "Jmol" }
+    };
+  }
+
+  if (style === "stick") {
+    return {
+      stick: { radius: 0.18, colorscheme: "Jmol" }
+    };
+  }
+
+  if (style === "sphere") {
+    return {
+      sphere: { scale: 0.85, colorscheme: "Jmol" }
+    };
+  }
+
+  return {
+    stick: { radius: 0.14, colorscheme: "Jmol" },
+    sphere: { scale: 0.30, colorscheme: "Jmol" }
+  };
+}
+
+function getAtomElement(atom) {
+  const raw = String(atom?.elem || atom?.atom || "").replace(/[^A-Za-z]/g, "");
+  if (!raw) return "Unknown";
+  return raw.length > 1 ? raw[0].toUpperCase() + raw.slice(1).toLowerCase() : raw.toUpperCase();
+}
+
+function setupViewerHover(viewer, tooltipEl) {
+  if (!viewer) return;
+
+  viewer.setHoverDuration(0);
+  viewer.setHoverable({}, true,
+    function(atom, glviewer) {
+      if (!atom) return;
+      const elem = getAtomElement(atom);
+      const elemName = ELEMENT_NAMES[elem] || "Unknown element";
+      const idxStr = (typeof atom.index === "number") ? ` #${atom.index + 1}` : "";
+      const text = `${elemName} (${elem})${idxStr}`;
+
+      if (atom._hoverLabel) {
+        glviewer.removeLabel(atom._hoverLabel);
+        delete atom._hoverLabel;
+      }
+
+      atom._hoverLabel = glviewer.addLabel(text, {
+        position: atom,
+        backgroundColor: "rgba(15, 23, 42, 0.95)",
+        fontColor: "#22d3ee",
+        fontSize: 13,
+        font: "sans-serif",
+        borderThickness: 1,
+        borderColor: "#38bdf8",
+        inFront: true
+      });
+
+      if (tooltipEl) {
+        tooltipEl.textContent = `Atom: ${text}`;
+        tooltipEl.classList.add("show");
+      }
+    },
+    function(atom, glviewer) {
+      if (atom && atom._hoverLabel) {
+        glviewer.removeLabel(atom._hoverLabel);
+        delete atom._hoverLabel;
+      }
+      if (tooltipEl) {
+        tooltipEl.classList.remove("show");
+      }
+    }
+  );
+}
+
+function applyStyleToViewer(viewer, style, tooltipEl) {
+  if (!viewer) return;
+  const models = viewer.__moleculeModels || [];
+  if (!models.length) return;
+
+  const spec = getStyleSpec(style);
+
+  models.forEach(model => {
+    model.setStyle({}, {});
+    model.setStyle({}, spec);
+  });
+
+  // Re-enable hover handlers for the active style
+  setupViewerHover(viewer, tooltipEl);
+
+  viewer.render();
+}
+
+function renderSdf(viewer, sdf, style, tooltipId) {
+  if (!viewer) throw new Error("3D viewer is not initialized.");
+
+  viewer.clear();
+  const model = viewer.addModel(sdf, "sdf");
+  if (!model || !model.selectedAtoms({}).length) {
+    throw new Error("The molecule structure could not be parsed.");
+  }
+  viewer.__moleculeModels = [model];
+
+  const spec = getStyleSpec(style);
+  model.setStyle({}, {});
+  model.setStyle({}, spec);
+
+  const tooltipEl = tooltipId ? document.getElementById(tooltipId) : null;
+  setupViewerHover(viewer, tooltipEl);
+
+  viewer.zoomTo();
+  viewer.zoom(1.15);
+  viewer.render();
+
+  return model;
+}
+
+function setActiveButton(toolbarId, style) {
+  const tb = document.getElementById(toolbarId);
+  if (!tb) return;
+  const btns = tb.querySelectorAll("button[data-style]");
+  btns.forEach(btn => {
+    if (btn.getAttribute("data-style") === style) {
+      btn.classList.add("active");
+    } else {
+      btn.classList.remove("active");
+    }
+  });
+}
+
+function setStyleAll(style, btn) {
+  currentSingleStyle = style;
+  applyStyleToViewer(viewerA, style, document.getElementById("tooltipA"));
+  setActiveButton("toolbarSingle", style);
+}
+
+function setCompareStyle(style, btn) {
+  currentCompareStyle = style;
+  applyStyleToViewer(viewerCompareA, style, document.getElementById("tooltipCompareA"));
+  applyStyleToViewer(viewerCompareB, style, document.getElementById("tooltipCompareB"));
+  setActiveButton("toolbarCompare", style);
+}
+
+function setCombinedStyle(style, btn) {
+  currentCombinedStyle = style;
+  applyStyleToViewer(viewerCombined, style, document.getElementById("tooltipCombined"));
+  setActiveButton("toolbarCombined", style);
+}
+
+function resetViewer(viewer) {
+  if (!viewer) return;
+  viewer.zoomTo();
+  viewer.zoom(1.15);
+  viewer.render();
+}
+
+function resetAll() {
+  resetViewer(viewerA);
+}
+
+function resetCompare() {
+  resetViewer(viewerCompareA);
+  resetViewer(viewerCompareB);
+}
+
+function resetCombined() {
+  resetViewer(viewerCombined);
+}
+
+// --------------------------------------------------
+// SINGLE PREDICTION
+// --------------------------------------------------
+
+async function predictSingle() {
+  clearError("singleError");
+  setLoading("predictBtn", true, "Predicting...");
+
+  try {
+    const smiles = readSmiles("smilesA");
+
+    const [prediction, structure] = await Promise.all([
+      getPrediction(smiles),
+      getStructure(smiles)
+    ]);
+
+    const sdf = validateSdf(structure);
+    lastSingleSdf = sdf;
+
+    renderSdf(viewerA, sdf, currentSingleStyle, "tooltipA");
+
+    document.getElementById("singleLogS").textContent = fmt(prediction.predicted_logS);
+    document.getElementById("singleMol").textContent = fmtScientific(prediction.estimated_solubility_mol_L);
+    document.getElementById("singleSmiles").textContent = prediction.smiles;
+    document.getElementById("singleMeaning").textContent = explainSolubility(
+      prediction.predicted_logS,
+      prediction.estimated_solubility_mol_L
+    );
+    document.getElementById("singleNote").textContent =
+      prediction.note || "This is a model estimate, not a laboratory measurement.";
+
+  } catch (error) {
+    showError("singleError", error.message);
+  } finally {
+    setLoading("predictBtn", false);
+  }
+}
+
+function setSingle(smiles) {
+  document.getElementById("smilesA").value = smiles;
+  predictSingle();
+}
+
+// --------------------------------------------------
+// COMPARISON
+// --------------------------------------------------
+
+async function compareMolecules() {
+  clearError("compareError");
+  setLoading("compareBtn", true, "Comparing...");
+
+  try {
+    const smilesA = readSmiles("smilesCompareA");
+    const smilesB = readSmiles("smilesCompareB");
+
+    const [resultA, resultB, structureA, structureB] = await Promise.all([
+      getPrediction(smilesA),
+      getPrediction(smilesB),
+      getStructure(smilesA),
+      getStructure(smilesB)
+    ]);
+
+    lastCompareSdfA = validateSdf(structureA);
+    lastCompareSdfB = validateSdf(structureB);
+
+    renderSdf(viewerCompareA, lastCompareSdfA, currentCompareStyle, "tooltipCompareA");
+    renderSdf(viewerCompareB, lastCompareSdfB, currentCompareStyle, "tooltipCompareB");
+
+    document.getElementById("compareLogA").textContent = fmt(resultA.predicted_logS);
+    document.getElementById("compareLogB").textContent = fmt(resultB.predicted_logS);
+    document.getElementById("compareMolA").textContent = fmtScientific(resultA.estimated_solubility_mol_L);
+    document.getElementById("compareMolB").textContent = fmtScientific(resultB.estimated_solubility_mol_L);
+
+    updateComparison(resultA, resultB);
+    renderCombined(lastCompareSdfA, lastCompareSdfB);
+
+  } catch (error) {
+    showError("compareError", error.message);
+  } finally {
+    setLoading("compareBtn", false);
+  }
+}
+
+function setCompare(which, smiles) {
+  document.getElementById(which === "A" ? "smilesCompareA" : "smilesCompareB").value = smiles;
+  compareMolecules();
+}
+
+function updateComparison(a, b) {
+  const logA = Number(a.predicted_logS);
+  const logB = Number(b.predicted_logS);
+  const molA = Number(a.estimated_solubility_mol_L);
+  const molB = Number(b.estimated_solubility_mol_L);
+
+  document.getElementById("deltaLog").textContent = fmt(Math.abs(logA - logB));
+
+  let higher = "Similar predicted logS";
+  if (logA > logB) higher = "Molecule A";
+  if (logB > logA) higher = "Molecule B";
+
+  document.getElementById("higherLog").textContent = higher;
+
+  const ratio = Math.max(molA, molB) / Math.max(Math.min(molA, molB), 1e-300);
+  document.getElementById("ratioMol").textContent = Number.isFinite(ratio) ? `${fmtScientific(ratio)}×` : "—";
+
+  document.getElementById("barLabelA").textContent = fmt(logA, 2);
+  document.getElementById("barLabelB").textContent = fmt(logB, 2);
+
+  const maxAbs = Math.max(Math.abs(logA), Math.abs(logB), 1);
+  document.getElementById("barA").style.width = `${Math.min(100, Math.abs(logA) / maxAbs * 100)}%`;
+  document.getElementById("barB").style.width = `${Math.min(100, Math.abs(logB) / maxAbs * 100)}%`;
+
+  const difference = Math.abs(logA - logB);
+  let text = "";
+  if (difference < 0.05) {
+    text = "The model gives similar logS estimates for these two inputs.";
+  } else if (logA > logB) {
+    text = `Molecule A has a higher predicted logS by ${fmt(difference)} log units.`;
+  } else {
+    text = `Molecule B has a higher predicted logS by ${fmt(difference)} log units.`;
+  }
+
+  text += " A higher logS corresponds to a higher estimated aqueous solubility in this model.";
+  document.getElementById("compareMeaning").textContent = `${text} These are model estimates, not experimental measurements.`;
+}
+
+// --------------------------------------------------
+// COMBINED 3D SCENE
+// --------------------------------------------------
+
+function renderCombined(sdfA, sdfB) {
+  if (!viewerCombined) return;
+
+  viewerCombined.clear();
+
+  const modelA = viewerCombined.addModel(sdfA, "sdf");
+  const modelB = viewerCombined.addModel(sdfB, "sdf");
+  viewerCombined.__moleculeModels = [modelA, modelB];
+
+  const spec = getStyleSpec(currentCombinedStyle);
+  modelA.setStyle({}, {});
+  modelB.setStyle({}, {});
+  modelA.setStyle({}, spec);
+  modelB.setStyle({}, spec);
+
+  setupViewerHover(viewerCombined, document.getElementById("tooltipCombined"));
+
+  viewerCombined.zoomTo();
+  viewerCombined.zoom(1.12);
+  viewerCombined.render();
+}
+
+// --------------------------------------------------
+// EXPLANATION
+// --------------------------------------------------
+
+function explainSolubility(logS, estimatedMolL) {
+  const value = Number(logS);
+  const molL = Number(estimatedMolL);
+  if (!Number.isFinite(value) || !Number.isFinite(molL)) {
+    return "The model could not produce a usable solubility estimate for this molecule.";
+  }
+
+  const amount = fmtScientific(molL);
+  let interpretation;
+  if (value >= 0) {
+    interpretation = "This molecule is predicted to dissolve relatively easily in water.";
+  } else if (value >= -2) {
+    interpretation = "This molecule is predicted to have moderate solubility in water.";
+  } else if (value >= -4) {
+    interpretation = "This molecule is predicted to dissolve only in a small amount in water.";
+  } else {
+    interpretation = "This molecule is predicted to be difficult to dissolve in water.";
+  }
+
+  return `${interpretation} The estimated amount is ${amount} mol/L. In simple terms, a higher value means more of the molecule may dissolve in the same amount of water. This is a computer estimate, so laboratory results may differ.`;
+}
+
+// --------------------------------------------------
+// API STATUS
+// --------------------------------------------------
+
+async function checkAPI() {
+  const status = document.getElementById("apiStatus");
+  if (!status) return;
+
+  try {
+    const response = await fetch(`${API_BASE}/api/health`);
+    if (!response.ok) throw new Error("API unavailable");
+
+    const data = await response.json();
+    status.textContent = data.status === "ok" ? "● API CONNECTED" : "● API RESPONSE";
+    status.style.color = "var(--green)";
+  } catch (_) {
+    status.textContent = "● DEMO / OFFLINE MODE";
+    status.style.color = "var(--cyan)";
+  }
+}
+
+// --------------------------------------------------
+// START
+// --------------------------------------------------
+
+window.addEventListener("DOMContentLoaded", async () => {
+  initViewers();
+  await checkAPI();
+  predictSingle();
+  compareMolecules();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,936 @@
+# ============================================================
+# MOLECULAR PROPERTY PREDICTION USING A GCN ON QM9
+# Target index 0 = Dipole Moment
+# Google Colab + GPU
+# ============================================================
+
+
+# ============================================================
+# 1. IMPORT LIBRARIES
+# ============================================================
+
+import random
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from torch_geometric.datasets import QM9
+from torch_geometric.data import Data
+from torch_geometric.loader import DataLoader
+from torch_geometric.nn import GCNConv, global_mean_pool
+
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score
+)
+
+
+# ============================================================
+# 2. SETTINGS
+# ============================================================
+
+SEED = 42
+
+TARGET_INDEX = 0          # QM9 target 0 = dipole moment
+
+EPOCHS = 50
+
+BATCH_SIZE = 128
+
+HIDDEN_CHANNELS = 64
+
+LEARNING_RATE = 0.001
+
+
+# ============================================================
+# 3. REPRODUCIBILITY
+# ============================================================
+
+random.seed(SEED)
+np.random.seed(SEED)
+torch.manual_seed(SEED)
+
+if torch.cuda.is_available():
+    torch.cuda.manual_seed_all(SEED)
+
+
+# ============================================================
+# 4. SELECT DEVICE
+# ============================================================
+
+device = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+print("=" * 60)
+print("MOLECULAR PROPERTY PREDICTION USING GCN")
+print("=" * 60)
+
+print("Device:", device)
+
+if torch.cuda.is_available():
+
+    print(
+        "GPU:",
+        torch.cuda.get_device_name(0)
+    )
+
+else:
+
+    print("WARNING: GPU is not available.")
+
+
+# ============================================================
+# 5. LOAD QM9 DATASET
+# ============================================================
+
+print("\nLoading QM9 dataset...")
+
+dataset = QM9(
+    root="/content/QM9"
+)
+
+print(
+    "Number of molecules:",
+    len(dataset)
+)
+
+print(
+    "Number of node features:",
+    dataset.num_node_features
+)
+
+
+# ============================================================
+# 6. GET QM9 TARGETS
+# ============================================================
+
+try:
+
+    all_targets = dataset._data.y
+
+except AttributeError:
+
+    all_targets = dataset.data.y
+
+
+print(
+    "All target shape:",
+    tuple(all_targets.shape)
+)
+
+print(
+    "Selected target index:",
+    TARGET_INDEX
+)
+
+print(
+    "Selected property: Dipole moment"
+)
+
+
+# ============================================================
+# 7. CREATE GRAPH DATASET
+# ============================================================
+#
+# Atoms = nodes
+# Bonds = edges
+# Atom features = node features
+#
+# Each molecule receives EXACTLY ONE target value.
+#
+# No SMILES
+# No RDKit
+# No rdmol
+# No fingerprints
+# ============================================================
+
+gnn_dataset = []
+
+print("\nPreparing molecular graphs...")
+
+
+for molecule_index in range(len(dataset)):
+
+    source = dataset[molecule_index]
+
+    data = Data(
+
+        x=source.x.float(),
+
+        z=source.z,
+
+        edge_index=source.edge_index
+    )
+
+    # EXACTLY ONE TARGET PER MOLECULE
+    data.y = all_targets[
+        molecule_index,
+        TARGET_INDEX
+    ].view(1).float()
+
+    # Store original molecule index
+    data.mol_id = torch.tensor(
+        [molecule_index],
+        dtype=torch.long
+    )
+
+    gnn_dataset.append(data)
+
+
+print(
+    "Graphs prepared:",
+    len(gnn_dataset)
+)
+
+print(
+    "Example graph:",
+    gnn_dataset[0]
+)
+
+print(
+    "Example target shape:",
+    tuple(gnn_dataset[0].y.shape)
+)
+
+assert gnn_dataset[0].y.numel() == 1
+
+
+# ============================================================
+# 8. TRAIN / VALIDATION / TEST SPLIT
+# ============================================================
+
+generator = torch.Generator().manual_seed(SEED)
+
+permutation = torch.randperm(
+    len(gnn_dataset),
+    generator=generator
+).tolist()
+
+
+total_size = len(gnn_dataset)
+
+train_size = int(
+    0.80 * total_size
+)
+
+validation_size = int(
+    0.10 * total_size
+)
+
+test_size = (
+    total_size
+    - train_size
+    - validation_size
+)
+
+
+train_dataset = [
+    gnn_dataset[i]
+    for i in permutation[:train_size]
+]
+
+
+validation_dataset = [
+    gnn_dataset[i]
+    for i in permutation[
+        train_size:
+        train_size + validation_size
+    ]
+]
+
+
+test_dataset = [
+    gnn_dataset[i]
+    for i in permutation[
+        train_size + validation_size:
+    ]
+]
+
+
+print("\nDataset split:")
+
+print(
+    "Training:",
+    len(train_dataset)
+)
+
+print(
+    "Validation:",
+    len(validation_dataset)
+)
+
+print(
+    "Testing:",
+    len(test_dataset)
+)
+
+
+# ============================================================
+# 9. CREATE DATALOADERS
+# ============================================================
+
+train_loader = DataLoader(
+    train_dataset,
+    batch_size=BATCH_SIZE,
+    shuffle=True
+)
+
+validation_loader = DataLoader(
+    validation_dataset,
+    batch_size=BATCH_SIZE,
+    shuffle=False
+)
+
+test_loader = DataLoader(
+    test_dataset,
+    batch_size=BATCH_SIZE,
+    shuffle=False
+)
+
+
+print("\nDataLoaders created.")
+
+print(
+    "Batch size:",
+    BATCH_SIZE
+)
+
+
+# ============================================================
+# 10. DEFINE GCN MODEL
+# ============================================================
+
+class MolecularGCN(nn.Module):
+
+    def __init__(
+        self,
+        input_features,
+        hidden_channels
+    ):
+
+        super().__init__()
+
+        # Three GCNConv layers
+
+        self.conv1 = GCNConv(
+            input_features,
+            hidden_channels
+        )
+
+        self.conv2 = GCNConv(
+            hidden_channels,
+            hidden_channels
+        )
+
+        self.conv3 = GCNConv(
+            hidden_channels,
+            hidden_channels
+        )
+
+        # Fully connected layers
+
+        self.fc1 = nn.Linear(
+            hidden_channels,
+            hidden_channels // 2
+        )
+
+        self.fc2 = nn.Linear(
+            hidden_channels // 2,
+            1
+        )
+
+
+    def forward(self, data):
+
+        x = data.x
+
+        edge_index = data.edge_index
+
+
+        # GCN Layer 1
+
+        x = self.conv1(
+            x,
+            edge_index
+        )
+
+        x = F.relu(x)
+
+
+        # GCN Layer 2
+
+        x = self.conv2(
+            x,
+            edge_index
+        )
+
+        x = F.relu(x)
+
+
+        # GCN Layer 3
+
+        x = self.conv3(
+            x,
+            edge_index
+        )
+
+        x = F.relu(x)
+
+
+        # Global mean pooling
+        # ONE representation per molecule
+
+        x = global_mean_pool(
+            x,
+            data.batch
+        )
+
+
+        # Fully connected layers
+
+        x = self.fc1(x)
+
+        x = F.relu(x)
+
+        x = self.fc2(x)
+
+
+        # ONE prediction per molecule
+
+        return x.view(-1)
+
+
+# ============================================================
+# 11. CREATE MODEL
+# ============================================================
+
+model = MolecularGCN(
+    dataset.num_node_features,
+    HIDDEN_CHANNELS
+).to(device)
+
+
+print("\nModel:")
+
+print(model)
+
+
+# ============================================================
+# 12. LOSS FUNCTION + OPTIMIZER
+# ============================================================
+
+criterion = nn.MSELoss()
+
+optimizer = torch.optim.Adam(
+    model.parameters(),
+    lr=LEARNING_RATE
+)
+
+
+# ============================================================
+# 13. TRAINING FUNCTION
+# ============================================================
+
+def train_one_epoch(
+    model,
+    loader
+):
+
+    model.train()
+
+    total_loss = 0.0
+
+    total_graphs = 0
+
+
+    for batch in loader:
+
+        batch = batch.to(device)
+
+
+        optimizer.zero_grad()
+
+
+        # One prediction per graph
+
+        predictions = model(batch)
+
+
+        # One target per graph
+
+        targets = batch.y.float().view(-1)
+
+
+        # Important shape check
+
+        assert predictions.shape == targets.shape, (
+            f"Prediction shape {predictions.shape} "
+            f"does not match target shape {targets.shape}"
+        )
+
+
+        loss = criterion(
+            predictions,
+            targets
+        )
+
+
+        loss.backward()
+
+        optimizer.step()
+
+
+        total_loss += (
+            loss.item()
+            *
+            batch.num_graphs
+        )
+
+        total_graphs += batch.num_graphs
+
+
+    return (
+        total_loss
+        /
+        total_graphs
+    )
+
+
+# ============================================================
+# 14. VALIDATION FUNCTION
+# ============================================================
+
+@torch.no_grad()
+
+def validate(
+    model,
+    loader
+):
+
+    model.eval()
+
+    total_loss = 0.0
+
+    total_graphs = 0
+
+
+    for batch in loader:
+
+        batch = batch.to(device)
+
+
+        predictions = model(batch)
+
+
+        targets = batch.y.float().view(-1)
+
+
+        assert predictions.shape == targets.shape
+
+
+        loss = criterion(
+            predictions,
+            targets
+        )
+
+
+        total_loss += (
+            loss.item()
+            *
+            batch.num_graphs
+        )
+
+        total_graphs += batch.num_graphs
+
+
+    return (
+        total_loss
+        /
+        total_graphs
+    )
+
+
+# ============================================================
+# 15. TRAINING LOOP
+# ============================================================
+
+train_losses = []
+
+validation_losses = []
+
+
+best_validation_loss = float("inf")
+
+best_model_state = None
+
+
+print("\n" + "=" * 60)
+print("STARTING TRAINING")
+print("=" * 60)
+
+
+for epoch in range(
+    1,
+    EPOCHS + 1
+):
+
+    train_loss = train_one_epoch(
+        model,
+        train_loader
+    )
+
+
+    validation_loss = validate(
+        model,
+        validation_loader
+    )
+
+
+    train_losses.append(
+        train_loss
+    )
+
+    validation_losses.append(
+        validation_loss
+    )
+
+
+    # Save best model
+
+    if validation_loss < best_validation_loss:
+
+        best_validation_loss = validation_loss
+
+        best_model_state = {
+            key: value.detach().cpu().clone()
+            for key, value
+            in model.state_dict().items()
+        }
+
+
+    print(
+        f"Epoch {epoch:02d}/{EPOCHS} | "
+        f"Train MSE: {train_loss:.6f} | "
+        f"Validation MSE: {validation_loss:.6f}"
+    )
+
+
+# ============================================================
+# 16. LOAD BEST MODEL
+# ============================================================
+
+model.load_state_dict(
+    best_model_state
+)
+
+
+print(
+    "\nBest validation MSE:",
+    best_validation_loss
+)
+
+
+# ============================================================
+# 17. TEST LOOP
+# ============================================================
+
+model.eval()
+
+
+actual_values = []
+
+predicted_values = []
+
+molecule_ids = []
+
+
+with torch.no_grad():
+
+    for batch in test_loader:
+
+        batch = batch.to(device)
+
+
+        predictions = model(batch)
+
+
+        targets = batch.y.float().view(-1)
+
+
+        # Important shape check
+
+        assert predictions.shape == targets.shape
+
+
+        actual_values.extend(
+            targets.cpu().numpy()
+        )
+
+
+        predicted_values.extend(
+            predictions.cpu().numpy()
+        )
+
+
+        molecule_ids.extend(
+            batch.mol_id.cpu().numpy()
+        )
+
+
+# ============================================================
+# 18. FINAL SHAPE CHECK
+# ============================================================
+
+actual_values = np.asarray(
+    actual_values
+).reshape(-1)
+
+
+predicted_values = np.asarray(
+    predicted_values
+).reshape(-1)
+
+
+molecule_ids = np.asarray(
+    molecule_ids
+).reshape(-1)
+
+
+print("\n" + "=" * 60)
+print("FINAL SHAPE CHECK")
+print("=" * 60)
+
+
+print(
+    "Actual shape:",
+    actual_values.shape
+)
+
+
+print(
+    "Predicted shape:",
+    predicted_values.shape
+)
+
+
+print(
+    "Molecule ID shape:",
+    molecule_ids.shape
+)
+
+
+assert len(actual_values) == len(predicted_values)
+
+assert len(actual_values) == len(test_dataset)
+
+
+print(
+    "Shape check PASSED."
+)
+
+
+# ============================================================
+# 19. CALCULATE METRICS
+# ============================================================
+
+mae = mean_absolute_error(
+    actual_values,
+    predicted_values
+)
+
+
+rmse = np.sqrt(
+    mean_squared_error(
+        actual_values,
+        predicted_values
+    )
+)
+
+
+r2 = r2_score(
+    actual_values,
+    predicted_values
+)
+
+
+# ============================================================
+# 20. DISPLAY METRICS
+# ============================================================
+
+print("\n" + "=" * 60)
+print("TEST RESULTS")
+print("=" * 60)
+
+
+print(
+    f"MAE  : {mae:.6f}"
+)
+
+
+print(
+    f"RMSE : {rmse:.6f}"
+)
+
+
+print(
+    f"R²   : {r2:.6f}"
+)
+
+
+# ============================================================
+# 21. TRAINING VS VALIDATION LOSS GRAPH
+# ============================================================
+
+plt.figure(
+    figsize=(8, 5)
+)
+
+
+plt.plot(
+    range(1, EPOCHS + 1),
+    train_losses,
+    label="Training Loss"
+)
+
+
+plt.plot(
+    range(1, EPOCHS + 1),
+    validation_losses,
+    label="Validation Loss"
+)
+
+
+plt.xlabel("Epoch")
+
+plt.ylabel("MSE Loss")
+
+plt.title(
+    "Training and Validation Loss"
+)
+
+plt.legend()
+
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+
+
+plt.savefig(
+    "/content/loss_curve.png",
+    dpi=150,
+    bbox_inches="tight"
+)
+
+
+plt.show()
+
+
+# ============================================================
+# 22. ACTUAL VS PREDICTED GRAPH
+# ============================================================
+
+plt.figure(
+    figsize=(7, 7)
+)
+
+
+plt.scatter(
+    actual_values,
+    predicted_values,
+    s=5,
+    alpha=0.3
+)
+
+
+low = min(
+    actual_values.min(),
+    predicted_values.min()
+)
+
+
+high = max(
+    actual_values.max(),
+    predicted_values.max()
+)
+
+
+plt.plot(
+    [low, high],
+    [low, high],
+    linestyle="--",
+    label="Perfect prediction"
+)
+
+
+plt.xlabel(
+    "Actual Dipole Moment"
+)
+
+
+plt.ylabel(
+    "Predicted Dipole Moment"
+)
+
+
+plt.title(
+    "Actual vs Predicted Dipole Moment"
+)
+
+
+plt.legend()
+
+plt.grid(alpha=0.3)
+
+plt.tight_layout()
+
+
+plt.savefig(
+    "/content/actual_vs_predicted.png",
+    dpi=150,
+    bbox_inches="tight"
+)
+
+
+plt.show()
+
+
+# ============================================================
+# 23. ONE SAMPLE PREDICTION
+# ============================================================
+
+sample_index = 0
+
+
+print("\n" + "=" * 60)
+print("EXAMPLE PREDICTION")
+print("=" * 60)
+
+
+print(
+    "Molecule index:",
+    int(molecule_ids[sample_index])
+)
+
+
+print(
+    f"Actual dipole    : "
+    f"{actual_values[sample_index]:.6f}"
+)
+
+
+print(
+    f"Predicted dipole : "
+    f"{predicted_values[sample_index]:.6f}"
+)
+
+
+print(
+    f"Absolute error   : "
+    f"{abs(actual_values[sample_index] - predicted_values[sample_index]):.6f}"
+)
