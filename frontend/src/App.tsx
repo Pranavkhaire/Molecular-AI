@@ -7,6 +7,7 @@ import { PropertyDashboard } from './components/PropertyDashboard';
 import ComparisonGrid from './components/ComparisonGrid';
 import { MolecularProfile } from './components/MolecularProfile';
 import { ChemistryBackground } from './components/ChemistryBackground';
+import { MoleculeCombiner } from './components/MoleculeCombiner';
 import { Beaker, Search, Loader2 } from 'lucide-react';
 
 function App() {
@@ -16,7 +17,8 @@ function App() {
   
   const [currentMolecule, setCurrentMolecule] = useState<MoleculeProfile | null>(null);
   const [savedMolecules, setSavedMolecules] = useState<MoleculeProfile[]>([]);
-  const [view, setView] = useState<'analyze' | 'compare'>('analyze');
+  const [view, setView] = useState<'analyze' | 'compare' | 'combine'>('analyze');
+
 
   // Pre-load aspirin for the landing page visual
   const [demoMol, setDemoMol] = useState<MoleculeProfile | null>(null);
@@ -70,6 +72,12 @@ function App() {
                 Analyze
               </button>
               <button 
+                className={`${styles.navItem} ${view === 'combine' ? styles.navItemActive : ''}`}
+                onClick={() => setView('combine')}
+              >
+                Combine &amp; Synthesize
+              </button>
+              <button 
                 className={`${styles.navItem} ${view === 'compare' ? styles.navItemActive : ''}`}
                 onClick={() => setView('compare')}
               >
@@ -80,7 +88,24 @@ function App() {
         </header>
 
         <main className={styles.main}>
-          {view === 'analyze' ? (
+          {view === 'combine' ? (
+            <MoleculeCombiner 
+              onInspectInAnalyze={(mol) => {
+                setCurrentMolecule(mol);
+                setSmilesInput(mol.smiles);
+                setView('analyze');
+              }}
+              onSaveToCompare={(mol) => {
+                setSavedMolecules(prev => {
+                  if (!prev.find(m => m.canonical_smiles === mol.canonical_smiles)) {
+                    return [...prev, mol];
+                  }
+                  return prev;
+                });
+              }}
+            />
+          ) : view === 'analyze' ? (
+
             <>
               {!currentMolecule ? (
                 <div className={styles.landingGrid}>

@@ -54,3 +54,34 @@ try:
     print("QM9 OK")
 except Exception as e:
     print(f"QM9 FAILED: {e}")
+
+print("\n--- Testing Molecular Combiner & Conjugate Property Prediction ---")
+try:
+    from backend.services.combiner import combine_molecules
+    # Combine Aspirin + Paracetamol
+    comb = combine_molecules("CC(=O)Oc1ccccc1C(=O)O", "CC(=O)Nc1ccc(O)cc1", strategy="auto")
+    print(f"Combined Molecule: {comb['name']}")
+    print(f"Reaction: {comb['reaction_name']}")
+    print(f"SMILES: {comb['combined_smiles']}")
+    print(f"Formula: {comb['profile']['formula']} | MW: {comb['profile']['molecular_weight']}")
+    
+    # Predict Delaney
+    delaney_res = delaney.predict(comb["combined_smiles"])
+    print(f"Combined Delaney: LogS={delaney_res['logS']:.4f}")
+    
+    # Predict QM9
+    qm9_res = qm9.predict(comb["combined_smiles"])
+    print(f"Combined QM9 Dipole: {qm9_res['Dipole Moment']:.4f} Debye")
+    
+    # Predict BindingDB
+    binding_res = binding.predict(comb["combined_smiles"], target_seq)
+    print(f"Combined BindingDB IC50: pIC50={binding_res['p_score']}")
+    
+    # Predict ToxCast
+    tox_res = toxcast.predict(comb["combined_smiles"])
+    print(f"Combined ToxCast top assay: {tox_res[0]}")
+    
+    print("Molecular Combiner & Predictions OK!")
+except Exception as e:
+    print(f"Molecular Combiner FAILED: {e}")
+

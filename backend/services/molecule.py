@@ -15,18 +15,28 @@ def get_molecule_name(smiles: str) -> str:
         return NAME_CACHE[smiles]
     
     try:
-        # PubChem REST API
+        # PubChem requires a meaningful User-Agent, otherwise it may throttle/reject requests
+        headers = {"User-Agent": "Molecular-AI-App (mailto:developer@example.com)"}
         encoded = urllib.parse.quote(smiles)
         url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/{encoded}/property/Title/JSON"
-        response = requests.get(url, timeout=3)
+        
+        # Increased timeout to 10 seconds because PubChem is often slow
+        response = requests.get(url, headers=headers, timeout=10)
+        
         if response.status_code == 200:
             data = response.json()
             if "PropertyTable" in data and "Properties" in data["PropertyTable"]:
                 name = data["PropertyTable"]["Properties"][0].get("Title", "Name not available")
                 NAME_CACHE[smiles] = name
                 return name
-    except Exception:
-        pass
+        else:
+            print(f"PubChem API failed with status {response.status_code} for SMILES: {smiles}")
+            print(f"Response text: {response.text}")
+            
+    except requests.exceptions.Timeout:
+        print(f"PubChem API request timed out after 10 seconds for SMILES: {smiles}")
+    except Exception as e:
+        print(f"Error fetching name from PubChem for {smiles}: {str(e)}")
         
     return "Name not available"
 
